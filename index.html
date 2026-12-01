@@ -28,6 +28,15 @@
     <script src="goat-core.js?v=1"></script>
     <script src="goat-theme.js?v=1"></script>
     <style>
+      :root {
+        --primary: #1a1a1a;
+        --secondary: #2d2416;
+        --accent: #d4af37;
+        --accent-hover: #c5a03d;
+        --accent-soft: #c5a572;
+        --accent-text: #1a1a1a;
+      }
+
       * {
         margin: 0;
         padding: 0;
@@ -36,7 +45,7 @@
 
       body {
         font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-        background: linear-gradient(135deg, #1a1a1a 0%, #2d2416 100%);
+        background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
         min-height: 100vh;
         padding: 20px;
       }
@@ -52,8 +61,8 @@
       }
 
       .header {
-        background: linear-gradient(135deg, #1a1a1a 0%, #2d2416 100%);
-        color: #d4af37;
+        background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+        color: var(--accent);
         padding: 20px 30px;
         text-align: center;
         display: flex;
@@ -79,11 +88,11 @@
         font-size: 2.5em;
         margin-bottom: 5px;
         text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-        color: #d4af37;
+        color: var(--accent);
       }
 
       .header p {
-        color: #c5a572;
+        color: var(--accent-soft);
       }
 
       .login-container {
@@ -106,14 +115,14 @@
         border-radius: 8px;
         border: 2px solid #ddd;
         background: #f8f9fa;
-        color: #1e3c72;
+        color: var(--primary);
         cursor: pointer;
         transition: all 0.3s;
       }
 
       .role-btn:hover {
-        border-color: #d4af37;
-        background: #fffbef;
+        border-color: var(--accent);
+        background: #f8fafc;
         transform: translateY(-2px);
       }
 
@@ -129,7 +138,7 @@
         height: 4px;
       }
       .tabs::-webkit-scrollbar-thumb {
-        background: #c5a572;
+        background: var(--accent-soft);
         border-radius: 4px;
       }
 
@@ -151,16 +160,17 @@
       }
       .tab.active {
         background: white;
-        border-bottom: 3px solid #d4af37;
+        color: var(--primary);
+        border-bottom: 3px solid var(--accent);
       }
       .tab.admin-tab {
-        background: #1e293b;
+        background: var(--primary);
         color: white;
         border-bottom: none;
       }
       .tab.admin-tab.active {
-        background: #0f172a;
-        border-bottom: 3px solid #ef4444;
+        background: var(--secondary);
+        border-bottom: 3px solid var(--accent);
       }
 
       .content {
@@ -192,7 +202,7 @@
       textarea:focus,
       select:focus {
         outline: none;
-        border-color: #667eea;
+        border-color: var(--accent);
       }
       input:disabled,
       select:disabled {
@@ -211,14 +221,14 @@
         margin-right: 10px;
       }
       .btn-primary {
-        background: #d4af37;
-        color: #1a1a1a;
+        background: var(--accent);
+        color: var(--accent-text);
         font-weight: 700;
       }
       .btn-primary:hover {
-        background: #c5a03d;
+        background: var(--accent-hover);
         transform: translateY(-2px);
-        box-shadow: 0 5px 15px rgba(212, 175, 55, 0.4);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
       }
       .btn-success {
         background: #10b981;
@@ -251,11 +261,11 @@
         background: #f8f9fa;
         padding: 15px;
         border-radius: 8px;
-        border-left: 4px solid #667eea;
+        border-left: 4px solid var(--secondary);
         font-weight: bold;
       }
       .team-card.goat {
-        border-left-color: #10b981;
+        border-left-color: var(--accent);
         background: #ecfdf5;
       }
 
@@ -271,7 +281,7 @@
         border: 2px solid #ddd;
       }
       .match-card.bonus {
-        border-color: #f59e0b;
+        border-color: var(--accent);
         background: #fffbeb;
       }
       .match-header {
@@ -282,15 +292,16 @@
       }
       .match-type {
         font-weight: 700;
-        color: #1e3c72;
+        color: var(--primary);
         font-size: 16px;
       }
       .match-time {
-        background: #667eea;
-        color: white;
+        background: var(--primary);
+        color: var(--accent);
         padding: 5px 12px;
         border-radius: 6px;
         font-size: 14px;
+        font-weight: 600;
       }
       .checkbox-container {
         display: flex;
@@ -330,7 +341,7 @@
       .stats-table th {
         background: #f5f5f5;
         font-weight: 700;
-        color: #1e3c72;
+        color: var(--primary);
       }
       .stats-table tr:hover {
         background: #f9fafb;
@@ -371,7 +382,7 @@
         font-size: 24px;
         font-weight: 700;
         margin-bottom: 20px;
-        color: #1e3c72;
+        color: var(--primary);
       }
 
       .date-section {
@@ -391,7 +402,7 @@
       .date-header {
         font-size: 20px;
         font-weight: 700;
-        color: #1e3c72;
+        color: var(--primary);
         margin-bottom: 15px;
       }
 
@@ -410,12 +421,13 @@
         font-weight: 600;
       }
       .captain-badge {
-        background: #f59e0b;
-        color: white;
+        background: var(--accent);
+        color: var(--accent-text);
         padding: 2px 8px;
         border-radius: 4px;
         font-size: 11px;
         margin-left: 8px;
+        font-weight: 700;
       }
 
       .grid-2 {
