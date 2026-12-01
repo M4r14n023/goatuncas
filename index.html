@@ -25,6 +25,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="goat-core.js?v=1"></script>
     <style>
       * {
         margin: 0;
@@ -491,18 +492,9 @@
     <script type="text/babel">
       const { useState, useEffect, useRef } = React;
 
-      // Configuración de Firebase
-      const firebaseConfig = {
-        apiKey: "AIzaSy" + "CF7n8W4aKKEeK7T_mUhO5MJLuTeP-YQT8",
-        authDomain: "hub-universitario.firebaseapp.com",
-        databaseURL: "https://hub-universitario-default-rtdb.firebaseio.com",
-        projectId: "hub-universitario",
-        storageBucket: "hub-universitario.firebasestorage.app",
-        messagingSenderId: "642915679228",
-        appId: "1:642915679228:web:e6e48b25869d74c14cfe87",
-      };
-      if (!firebase.apps.length) {
-        firebase.initializeApp(firebaseConfig);
+      // Configuración de Firebase y constantes unificadas desde goat-core.js
+      if (!firebase.apps.length && typeof GOAT_FIREBASE_CONFIG !== "undefined") {
+        firebase.initializeApp(GOAT_FIREBASE_CONFIG);
       }
 
       const database = firebase.database();
@@ -532,466 +524,29 @@
         return () => ref.off("value");
       };
 
-      const PARTIDOS = [
-        {
-          id: 9,
-          tipo: "Dobles Damas A/B",
-          categorias: ["damas_a", "damas_b"],
-          numJugadores: 2,
-          grupo: "damas",
-        },
-        {
-          id: 21,
-          tipo: "Dobles Damas A",
-          categorias: ["damas_a"],
-          numJugadores: 2,
-          grupo: "damas",
-        },
-        {
-          id: 16,
-          tipo: "Dobles Damas B",
-          categorias: ["damas_b"],
-          numJugadores: 2,
-          grupo: "damas",
-        },
-        {
-          id: 26,
-          tipo: "Dobles Damas B/C",
-          categorias: ["damas_b", "damas_c"],
-          numJugadores: 2,
-          grupo: "damas",
-        },
-        {
-          id: 1,
-          tipo: "Dobles Damas C-1",
-          categorias: ["damas_c"],
-          numJugadores: 2,
-          grupo: "damas",
-        },
-        {
-          id: 22,
-          tipo: "Dobles Damas C-2",
-          categorias: ["damas_c"],
-          numJugadores: 2,
-          grupo: "damas",
-        },
-        {
-          id: 4,
-          tipo: "Mixto D (Dama A + Caballero 2da)",
-          categorias: ["damas_a", "caballeros_2da"],
-          numJugadores: 2,
-          mixto: true,
-          grupo: "mixtos",
-        },
-        {
-          id: 14,
-          tipo: "Mixto A (Dama A + Caballero 3ra)",
-          categorias: ["damas_a", "caballeros_3ra"],
-          numJugadores: 2,
-          mixto: true,
-          grupo: "mixtos",
-        },
-        {
-          id: 19,
-          tipo: "Mixto B (Dama B + Caballero 4ta)",
-          categorias: ["damas_b", "caballeros_4ta"],
-          numJugadores: 2,
-          mixto: true,
-          grupo: "mixtos",
-        },
-        {
-          id: 11,
-          tipo: "Mixto E (Dama B + Caballero 5ta)",
-          categorias: ["damas_b", "caballeros_5ta"],
-          numJugadores: 2,
-          mixto: true,
-          grupo: "mixtos",
-        },
-        {
-          id: 8,
-          tipo: "Mixto C (Dama C + Caballero 5ta)",
-          categorias: ["damas_c", "caballeros_5ta"],
-          numJugadores: 2,
-          mixto: true,
-          grupo: "mixtos",
-        },
-        {
-          id: 20,
-          tipo: "Single Caballero 2da",
-          categorias: ["caballeros_2da"],
-          numJugadores: 1,
-          grupo: "singles",
-        },
-        {
-          id: 10,
-          tipo: "Single Caballero 3ra",
-          categorias: ["caballeros_3ra"],
-          numJugadores: 1,
-          grupo: "singles",
-        },
-        {
-          id: 6,
-          tipo: "Single Caballero 4ta",
-          categorias: ["caballeros_4ta"],
-          numJugadores: 1,
-          grupo: "singles",
-        },
-        {
-          id: 24,
-          tipo: "Single Caballero 5ta",
-          categorias: ["caballeros_5ta"],
-          numJugadores: 1,
-          grupo: "singles",
-        },
-        {
-          id: 7,
-          tipo: "Dobles Caballeros 2da/2da",
-          categorias: ["caballeros_2da"],
-          numJugadores: 2,
-          grupo: "dobles_puros",
-        },
-        {
-          id: 15,
-          tipo: "Dobles Caballeros 2da",
-          categorias: ["caballeros_2da"],
-          numJugadores: 2,
-          grupo: "dobles_puros",
-        },
-        {
-          id: 5,
-          tipo: "Dobles Caballeros 3ra/3ra",
-          categorias: ["caballeros_3ra"],
-          numJugadores: 2,
-          grupo: "dobles_puros",
-        },
-        {
-          id: 18,
-          tipo: "Dobles Caballeros 3ra",
-          categorias: ["caballeros_3ra"],
-          numJugadores: 2,
-          grupo: "dobles_puros",
-        },
-        {
-          id: 12,
-          tipo: "Dobles Caballeros 4ta/4ta",
-          categorias: ["caballeros_4ta"],
-          numJugadores: 2,
-          grupo: "dobles_puros",
-        },
-        {
-          id: 23,
-          tipo: "Dobles Caballeros 4ta",
-          categorias: ["caballeros_4ta"],
-          numJugadores: 2,
-          grupo: "dobles_puros",
-        },
-        {
-          id: 3,
-          tipo: "Dobles Caballeros 5ta/5ta",
-          categorias: ["caballeros_5ta"],
-          numJugadores: 2,
-          grupo: "dobles_puros",
-        },
-        {
-          id: 13,
-          tipo: "Dobles Caballeros 5ta",
-          categorias: ["caballeros_5ta"],
-          numJugadores: 2,
-          grupo: "dobles_puros",
-        },
-        {
-          id: 25,
-          tipo: "Dobles Caballeros 2da/3ra",
-          categorias: ["caballeros_2da", "caballeros_3ra"],
-          numJugadores: 2,
-          grupo: "dobles_combinados",
-        },
-        {
-          id: 2,
-          tipo: "Dobles Caballeros 3ra/4ta",
-          categorias: ["caballeros_3ra", "caballeros_4ta"],
-          numJugadores: 2,
-          grupo: "dobles_combinados",
-        },
-        {
-          id: 17,
-          tipo: "Dobles Caballeros 4ta/5ta",
-          categorias: ["caballeros_4ta", "caballeros_5ta"],
-          numJugadores: 2,
-          grupo: "dobles_combinados",
-        },
-      ];
-
-      const JUGADORES_GOAT = {
-        caballeros_2da: [
-          { nombre: "Maxi", categoria: "caballeros_2da" },
-          { nombre: "Hernan", categoria: "caballeros_2da" },
-          { nombre: "Walter", categoria: "caballeros_2da", capitan: true },
-          { nombre: "Charly", categoria: "caballeros_2da" },
-        ],
-        caballeros_3ra: [
-          { nombre: "Mariano", categoria: "caballeros_3ra" },
-          { nombre: "Tomy", categoria: "caballeros_3ra" },
-          { nombre: "Nico", categoria: "caballeros_3ra" },
-          { nombre: "Chicho", categoria: "caballeros_3ra" },
-        ],
-        caballeros_4ta: [
-          { nombre: "Rodri", categoria: "caballeros_4ta" },
-          { nombre: "Marce", categoria: "caballeros_4ta" },
-          { nombre: "Facu", categoria: "caballeros_4ta" },
-          { nombre: "Santi", categoria: "caballeros_4ta" },
-        ],
-        caballeros_5ta: [
-          { nombre: "Toto", categoria: "caballeros_5ta" },
-          { nombre: "Tibu", categoria: "caballeros_5ta" },
-          { nombre: "Bocha", categoria: "caballeros_5ta" },
-          { nombre: "Peka", categoria: "caballeros_5ta" },
-          { nombre: "Nacho", categoria: "caballeros_5ta" },
-        ],
-        damas_a: [
-          { nombre: "Caro Demaría", categoria: "damas_a" },
-          { nombre: "Kari", categoria: "damas_a" },
-          { nombre: "Grace", categoria: "damas_a" },
-        ],
-        damas_b: [
-          { nombre: "Mariana", categoria: "damas_b" },
-          { nombre: "Caro Razquin", categoria: "damas_b" },
-          { nombre: "Beltra", categoria: "damas_b" },
-        ],
-        damas_c: [
-          { nombre: "Nelly", categoria: "damas_c" },
-          { nombre: "Marina", categoria: "damas_c" },
-          { nombre: "Lulu", categoria: "damas_c" },
-          { nombre: "Caro Sorbi", categoria: "damas_c" },
-        ],
-      };
-
-      const GRILLAS_AUTOMATICAS = {
-        grilla_22_ago: [
-          { id: 18, dia: "sabado", hora: "09:00", pos: 1 },
-          { id: 6, dia: "sabado", hora: "09:00", pos: 2 },
-          { id: 9, dia: "sabado", hora: "10:30", pos: 1 },
-          { id: 8, dia: "sabado", hora: "10:30", pos: 2 },
-          { id: 15, dia: "sabado", hora: "12:00", pos: 1 },
-          { id: 10, dia: "sabado", hora: "12:00", pos: 2 },
-          { id: 11, dia: "sabado", hora: "13:30", pos: 1 },
-          { id: 23, dia: "sabado", hora: "13:30", pos: 2 },
-          { id: 1, dia: "sabado", hora: "15:00", pos: 1 },
-          { id: 25, dia: "sabado", hora: "15:00", pos: 2 },
-          { id: 13, dia: "sabado", hora: "16:30", pos: 1 },
-          { id: 4, dia: "sabado", hora: "16:30", pos: 2 },
-          { id: 2, dia: "sabado", hora: "17:45", pos: 1 },
-          { id: 26, dia: "sabado", hora: "17:45", pos: 2 },
-          { id: 21, dia: "domingo", hora: "09:00", pos: 1 },
-          { id: 22, dia: "domingo", hora: "09:00", pos: 2 },
-          { id: 12, dia: "domingo", hora: "10:30", pos: 1 },
-          { id: 24, dia: "domingo", hora: "10:30", pos: 2 },
-          { id: 7, dia: "domingo", hora: "12:00", pos: 1 },
-          { id: 14, dia: "domingo", hora: "12:00", pos: 2 },
-          { id: 3, dia: "domingo", hora: "13:30", pos: 1 },
-          { id: 19, dia: "domingo", hora: "13:30", pos: 2 },
-          { id: 20, dia: "domingo", hora: "15:00", pos: 1 },
-          { id: 5, dia: "domingo", hora: "15:00", pos: 2 },
-          { id: 17, dia: "domingo", hora: "16:30", pos: 1 },
-          { id: 16, dia: "domingo", hora: "16:30", pos: 2 },
-        ],
-        grilla_29_ago: [
-          { id: 13, dia: "sabado", hora: "09:00", pos: 1 },
-          { id: 4, dia: "sabado", hora: "09:00", pos: 2 },
-          { id: 26, dia: "sabado", hora: "10:30", pos: 1 },
-          { id: 2, dia: "sabado", hora: "10:30", pos: 2 },
-          { id: 20, dia: "sabado", hora: "12:00", pos: 1 },
-          { id: 24, dia: "sabado", hora: "12:00", pos: 2 },
-          { id: 23, dia: "sabado", hora: "13:30", pos: 1 },
-          { id: 14, dia: "sabado", hora: "13:30", pos: 2 },
-          { id: 15, dia: "sabado", hora: "15:00", pos: 1 },
-          { id: 16, dia: "sabado", hora: "15:00", pos: 2 },
-          { id: 6, dia: "sabado", hora: "16:30", pos: 1 },
-          { id: 18, dia: "sabado", hora: "16:30", pos: 2 },
-          { id: 9, dia: "sabado", hora: "17:45", pos: 1 },
-          { id: 1, dia: "sabado", hora: "17:45", pos: 2 },
-          { id: 11, dia: "domingo", hora: "09:00", pos: 1 },
-          { id: 25, dia: "domingo", hora: "09:00", pos: 2 },
-          { id: 17, dia: "domingo", hora: "10:30", pos: 1 },
-          { id: 22, dia: "domingo", hora: "10:30", pos: 2 },
-          { id: 5, dia: "domingo", hora: "12:00", pos: 1 },
-          { id: 19, dia: "domingo", hora: "12:00", pos: 2 },
-          { id: 3, dia: "domingo", hora: "13:30", pos: 1 },
-          { id: 7, dia: "domingo", hora: "13:30", pos: 2 },
-          { id: 21, dia: "domingo", hora: "15:00", pos: 1 },
-          { id: 12, dia: "domingo", hora: "15:00", pos: 2 },
-          { id: 8, dia: "domingo", hora: "16:30", pos: 1 },
-          { id: 10, dia: "domingo", hora: "16:30", pos: 2 },
-        ],
-        grilla_5_sep: [
-          { id: 1, dia: "sabado", hora: "09:00", pos: 1 },
-          { id: 19, dia: "sabado", hora: "09:00", pos: 2 },
-          { id: 25, dia: "sabado", hora: "10:30", pos: 1 },
-          { id: 13, dia: "sabado", hora: "10:30", pos: 2 },
-          { id: 23, dia: "sabado", hora: "12:00", pos: 1 },
-          { id: 21, dia: "sabado", hora: "12:00", pos: 2 },
-          { id: 18, dia: "sabado", hora: "13:30", pos: 1 },
-          { id: 11, dia: "sabado", hora: "13:30", pos: 2 },
-          { id: 15, dia: "sabado", hora: "15:00", pos: 1 },
-          { id: 24, dia: "sabado", hora: "15:00", pos: 2 },
-          { id: 2, dia: "sabado", hora: "16:30", pos: 1 },
-          { id: 26, dia: "sabado", hora: "16:30", pos: 2 },
-          { id: 4, dia: "sabado", hora: "17:45", pos: 1 },
-          { id: 17, dia: "sabado", hora: "17:45", pos: 2 },
-          { id: 10, dia: "domingo", hora: "09:00", pos: 1 },
-          { id: 8, dia: "domingo", hora: "09:00", pos: 2 },
-          { id: 7, dia: "domingo", hora: "10:30", pos: 1 },
-          { id: 9, dia: "domingo", hora: "10:30", pos: 2 },
-          { id: 5, dia: "domingo", hora: "12:00", pos: 1 },
-          { id: 3, dia: "domingo", hora: "12:00", pos: 2 },
-          { id: 6, dia: "domingo", hora: "13:30", pos: 1 },
-          { id: 22, dia: "domingo", hora: "13:30", pos: 2 },
-          { id: 14, dia: "domingo", hora: "15:00", pos: 1 },
-          { id: 16, dia: "domingo", hora: "15:00", pos: 2 },
-          { id: 20, dia: "domingo", hora: "16:30", pos: 1 },
-          { id: 12, dia: "domingo", hora: "16:30", pos: 2 },
-        ],
-        grilla_19_sep: [
-          { id: 26, dia: "sabado", hora: "09:00", pos: 1 },
-          { id: 23, dia: "sabado", hora: "09:00", pos: 2 },
-          { id: 4, dia: "sabado", hora: "10:30", pos: 1 },
-          { id: 10, dia: "sabado", hora: "10:30", pos: 2 },
-          { id: 6, dia: "sabado", hora: "12:00", pos: 1 },
-          { id: 11, dia: "sabado", hora: "12:00", pos: 2 },
-          { id: 20, dia: "sabado", hora: "13:30", pos: 1 },
-          { id: 18, dia: "sabado", hora: "13:30", pos: 2 },
-          { id: 1, dia: "sabado", hora: "15:00", pos: 1 },
-          { id: 9, dia: "sabado", hora: "15:00", pos: 2 },
-          { id: 2, dia: "sabado", hora: "16:30", pos: 1 },
-          { id: 8, dia: "sabado", hora: "16:30", pos: 2 },
-          { id: 15, dia: "sabado", hora: "17:45", pos: 1 },
-          { id: 13, dia: "sabado", hora: "17:45", pos: 2 },
-          { id: 16, dia: "domingo", hora: "09:00", pos: 1 },
-          { id: 17, dia: "domingo", hora: "09:00", pos: 2 },
-          { id: 7, dia: "domingo", hora: "10:30", pos: 1 },
-          { id: 14, dia: "domingo", hora: "10:30", pos: 2 },
-          { id: 3, dia: "domingo", hora: "12:00", pos: 1 },
-          { id: 22, dia: "domingo", hora: "12:00", pos: 2 },
-          { id: 5, dia: "domingo", hora: "13:30", pos: 1 },
-          { id: 19, dia: "domingo", hora: "13:30", pos: 2 },
-          { id: 21, dia: "domingo", hora: "15:00", pos: 1 },
-          { id: 24, dia: "domingo", hora: "15:00", pos: 2 },
-          { id: 12, dia: "domingo", hora: "16:30", pos: 1 },
-          { id: 25, dia: "domingo", hora: "16:30", pos: 2 },
-        ],
-        grilla_26_sep: [
-          { id: 17, dia: "sabado", hora: "09:00", pos: 1 },
-          { id: 1, dia: "sabado", hora: "09:00", pos: 2 },
-          { id: 4, dia: "sabado", hora: "10:30", pos: 1 },
-          { id: 18, dia: "sabado", hora: "10:30", pos: 2 },
-          { id: 26, dia: "sabado", hora: "12:00", pos: 1 },
-          { id: 24, dia: "sabado", hora: "12:00", pos: 2 },
-          { id: 2, dia: "sabado", hora: "13:30", pos: 1 },
-          { id: 15, dia: "sabado", hora: "13:30", pos: 2 },
-          { id: 19, dia: "sabado", hora: "15:00", pos: 1 },
-          { id: 13, dia: "sabado", hora: "15:00", pos: 2 },
-          { id: 25, dia: "sabado", hora: "16:30", pos: 1 },
-          { id: 21, dia: "sabado", hora: "16:30", pos: 2 },
-          { id: 11, dia: "sabado", hora: "17:45", pos: 1 },
-          { id: 23, dia: "sabado", hora: "17:45", pos: 2 },
-          { id: 20, dia: "domingo", hora: "09:00", pos: 1 },
-          { id: 16, dia: "domingo", hora: "09:00", pos: 2 },
-          { id: 14, dia: "domingo", hora: "10:30", pos: 1 },
-          { id: 12, dia: "domingo", hora: "10:30", pos: 2 },
-          { id: 3, dia: "domingo", hora: "12:00", pos: 1 },
-          { id: 22, dia: "domingo", hora: "12:00", pos: 2 },
-          { id: 6, dia: "domingo", hora: "13:30", pos: 1 },
-          { id: 5, dia: "domingo", hora: "13:30", pos: 2 },
-          { id: 8, dia: "domingo", hora: "15:00", pos: 1 },
-          { id: 7, dia: "domingo", hora: "15:00", pos: 2 },
-          { id: 10, dia: "domingo", hora: "16:30", pos: 1 },
-          { id: 9, dia: "domingo", hora: "16:30", pos: 2 },
-        ],
-        grilla_3_oct: [
-          { id: 16, dia: "sabado", hora: "09:00", pos: 1 },
-          { id: 15, dia: "sabado", hora: "09:00", pos: 2 },
-          { id: 14, dia: "sabado", hora: "10:30", pos: 1 },
-          { id: 17, dia: "sabado", hora: "10:30", pos: 2 },
-          { id: 20, dia: "sabado", hora: "12:00", pos: 1 },
-          { id: 1, dia: "sabado", hora: "12:00", pos: 2 },
-          { id: 23, dia: "sabado", hora: "13:30", pos: 1 },
-          { id: 24, dia: "sabado", hora: "13:30", pos: 2 },
-          { id: 25, dia: "sabado", hora: "15:00", pos: 1 },
-          { id: 9, dia: "sabado", hora: "15:00", pos: 2 },
-          { id: 13, dia: "sabado", hora: "16:30", pos: 1 },
-          { id: 6, dia: "sabado", hora: "16:30", pos: 2 },
-          { id: 8, dia: "sabado", hora: "17:45", pos: 1 },
-          { id: 18, dia: "sabado", hora: "17:45", pos: 2 },
-          { id: 26, dia: "domingo", hora: "09:00", pos: 1 },
-          { id: 10, dia: "domingo", hora: "09:00", pos: 2 },
-          { id: 12, dia: "domingo", hora: "10:30", pos: 1 },
-          { id: 3, dia: "domingo", hora: "10:30", pos: 2 },
-          { id: 4, dia: "domingo", hora: "12:00", pos: 1 },
-          { id: 2, dia: "domingo", hora: "12:00", pos: 2 },
-          { id: 11, dia: "domingo", hora: "13:30", pos: 1 },
-          { id: 21, dia: "domingo", hora: "13:30", pos: 2 },
-          { id: 22, dia: "domingo", hora: "15:00", pos: 1 },
-          { id: 5, dia: "domingo", hora: "15:00", pos: 2 },
-          { id: 7, dia: "domingo", hora: "16:30", pos: 1 },
-          { id: 19, dia: "domingo", hora: "16:30", pos: 2 },
-        ],
-        grilla_10_oct: [
-          { id: 13, dia: "sabado", hora: "09:00", pos: 1 },
-          { id: 14, dia: "sabado", hora: "09:00", pos: 2 },
-          { id: 15, dia: "sabado", hora: "10:30", pos: 1 },
-          { id: 16, dia: "sabado", hora: "10:30", pos: 2 },
-          { id: 17, dia: "sabado", hora: "12:00", pos: 1 },
-          { id: 18, dia: "sabado", hora: "12:00", pos: 2 },
-          { id: 19, dia: "sabado", hora: "13:30", pos: 1 },
-          { id: 20, dia: "sabado", hora: "13:30", pos: 2 },
-          { id: 21, dia: "sabado", hora: "15:00", pos: 1 },
-          { id: 1, dia: "sabado", hora: "15:00", pos: 2 },
-          { id: 23, dia: "sabado", hora: "16:30", pos: 1 },
-          { id: 24, dia: "sabado", hora: "16:30", pos: 2 },
-          { id: 25, dia: "sabado", hora: "17:45", pos: 1 },
-          { id: 26, dia: "sabado", hora: "17:45", pos: 2 },
-          { id: 22, dia: "domingo", hora: "09:00", pos: 1 },
-          { id: 2, dia: "domingo", hora: "09:00", pos: 2 },
-          { id: 3, dia: "domingo", hora: "10:30", pos: 1 },
-          { id: 4, dia: "domingo", hora: "10:30", pos: 2 },
-          { id: 5, dia: "domingo", hora: "12:00", pos: 1 },
-          { id: 6, dia: "domingo", hora: "12:00", pos: 2 },
-          { id: 7, dia: "domingo", hora: "13:30", pos: 1 },
-          { id: 8, dia: "domingo", hora: "13:30", pos: 2 },
-          { id: 9, dia: "domingo", hora: "15:00", pos: 1 },
-          { id: 10, dia: "domingo", hora: "15:00", pos: 2 },
-          { id: 11, dia: "domingo", hora: "16:30", pos: 1 },
-          { id: 12, dia: "domingo", hora: "16:30", pos: 2 },
-        ],
-      };
-
-      const EQUIPOS_POR_DEFECTO = [
-        "Ferro Olavarría",
-        "El Rojo Club Indep.",
-        "Uncas",
-        "Head",
-        "La Cardoneta",
-        "La Sede",
-        "Tercer Tiempo",
-        "Tiro Federal",
-        "Tresa",
-        "La Tribu",
-      ];
-
       // COMPONENTE DE LOGIN (SELECCIÓN DE PERFIL)
       function LoginScreen({ onLogin }) {
         const [selectedRole, setSelectedRole] = useState(null);
         const [pin, setPin] = useState("");
+        const [pinError, setPinError] = useState("");
 
         const handleEnter = () => {
           if (selectedRole === "jugador") {
             onLogin("jugador");
           } else if (selectedRole === "capitan") {
-            if (pin === "1202") onLogin("capitan");
-            else alert("PIN de Capitán incorrecto");
+            if (pin === "1202") {
+              setPinError("");
+              onLogin("capitan");
+            } else {
+              setPinError("PIN de Capitán incorrecto");
+            }
           } else if (selectedRole === "admin") {
-            if (pin === "2702") onLogin("admin");
-            else alert("PIN de Administrador incorrecto");
+            if (pin === "2702") {
+              setPinError("");
+              onLogin("admin");
+            } else {
+              setPinError("PIN de Administrador incorrecto");
+            }
           }
         };
 
@@ -1034,13 +589,19 @@
                   </button>
                   <button
                     className="role-btn"
-                    onClick={() => setSelectedRole("capitan")}
+                    onClick={() => {
+                      setPinError("");
+                      setSelectedRole("capitan");
+                    }}
                   >
                     ⭐ Capitán
                   </button>
                   <button
                     className="role-btn"
-                    onClick={() => setSelectedRole("admin")}
+                    onClick={() => {
+                      setPinError("");
+                      setSelectedRole("admin");
+                    }}
                   >
                     ⚙️ Administrador
                   </button>
@@ -1054,16 +615,36 @@
                   <input
                     type="password"
                     value={pin}
-                    onChange={(e) => setPin(e.target.value)}
+                    onChange={(e) => {
+                      setPin(e.target.value);
+                      if (pinError) setPinError("");
+                    }}
                     onKeyPress={(e) => e.key === "Enter" && handleEnter()}
                     style={{
                       textAlign: "center",
                       fontSize: "24px",
                       letterSpacing: "8px",
-                      marginBottom: "20px",
+                      marginBottom: pinError ? "10px" : "20px",
+                      borderColor: pinError ? "#dc2626" : undefined,
                     }}
                     autoFocus
                   />
+                  {pinError && (
+                    <div
+                      style={{
+                        color: "#dc2626",
+                        background: "#fef2f2",
+                        border: "1px solid #fecaca",
+                        borderRadius: "6px",
+                        padding: "8px 12px",
+                        fontSize: "13px",
+                        fontWeight: "600",
+                        marginBottom: "15px",
+                      }}
+                    >
+                      ⚠️ {pinError}
+                    </div>
+                  )}
                   <div style={{ display: "flex", gap: "10px" }}>
                     <button
                       className="btn btn-primary"
@@ -1078,6 +659,7 @@
                       onClick={() => {
                         setSelectedRole(null);
                         setPin("");
+                        setPinError("");
                       }}
                     >
                       Volver
@@ -1247,14 +829,27 @@
             });
         }, []);
 
+        const [playoffData, setPlayoffData] = useState({});
         const isReceivingData = useRef(true);
         const esPrimeraCarga = useRef(true);
         const datosAnteriores = useRef(null);
+        const saveTimeoutRef = useRef(null);
+        const isSavingRef = useRef(false);
+        const lastLocalSaveRef = useRef(null);
 
         useEffect(() => {
           if (userRole) localStorage.setItem("goat_user_role", userRole);
           else localStorage.removeItem("goat_user_role");
         }, [userRole]);
+
+        useEffect(() => {
+          const refPlayoff = database.ref("goat_playoff");
+          const onPlayoffValue = (snapshot) => {
+            setPlayoffData(snapshot.val() || {});
+          };
+          refPlayoff.on("value", onPlayoffValue);
+          return () => refPlayoff.off("value", onPlayoffValue);
+        }, []);
 
         useEffect(() => {
           const cargarDatos = async () => {
@@ -1309,142 +904,153 @@
             } finally {
               setTimeout(() => {
                 isReceivingData.current = false;
-              }, 1500);
+              }, 600);
             }
           };
 
           cargarDatos();
 
           const unsubscribe = escucharCambiosFirebase((datos) => {
-            if (datos) {
-              if (
-                !esPrimeraCarga.current &&
-                !isReceivingData.current &&
-                datosAnteriores.current
-              ) {
-                const viejos = datosAnteriores.current;
+            if (!datos) return;
 
-                if (viejos.fechas && datos.fechas) {
-                  datos.fechas.forEach((fechaNueva, index) => {
-                    const fechaVieja = viejos.fechas[index];
-                    if (
-                      fechaVieja &&
-                      !fechaVieja.convocada &&
-                      fechaNueva.convocada
-                    ) {
-                      enviarNotificacionLocal(
-                        "📅 ¡Atención Equipo!",
-                        `Ya está la convocatoria finalizada y publicada para la Fecha ${fechaNueva.numero}. Ingresá para ver tu horario.`,
-                      );
-                    }
-                  });
-                }
+            // Ignorar eco de nuestro propio guardado o actualizaciones mientras hay un guardado local en curso
+            if (
+              isSavingRef.current ||
+              saveTimeoutRef.current ||
+              (datos.ultimaActualizacion &&
+                datos.ultimaActualizacion === lastLocalSaveRef.current)
+            ) {
+              datosAnteriores.current = datos;
+              return;
+            }
 
-                if (datos.estadoPartidos) {
-                  Object.keys(datos.estadoPartidos).forEach((partidoId) => {
-                    const estadoNuevo = datos.estadoPartidos[partidoId];
-                    const estadoViejo = viejos.estadoPartidos
-                      ? viejos.estadoPartidos[partidoId]
-                      : null;
+            if (
+              !esPrimeraCarga.current &&
+              !isReceivingData.current &&
+              datosAnteriores.current
+            ) {
+              const viejos = datosAnteriores.current;
 
-                    if (estadoNuevo && estadoViejo) {
-                      if (
-                        estadoNuevo.estado === "en_juego" &&
-                        estadoViejo.estado !== "en_juego"
-                      ) {
-                        enviarNotificacionLocal(
-                          "🎾 Partido en Juego",
-                          "Comenzó un nuevo cruce. Seguí el resultado en vivo en la app.",
-                        );
-                      }
-                      if (estadoNuevo.parciales !== estadoViejo.parciales) {
-                        if (estadoNuevo.parciales === "1-up") {
-                          enviarNotificacionLocal(
-                            "🔥 ¡1° Set Arriba!",
-                            "Excelente arranque, aseguramos el primer set.",
-                          );
-                        } else if (estadoNuevo.parciales === "1-down") {
-                          enviarNotificacionLocal(
-                            "⚠️ 1° Set Abajo",
-                            "Se nos escapó el primero, ¡a remontar!",
-                          );
-                        } else if (estadoNuevo.parciales === "super") {
-                          enviarNotificacionLocal(
-                            "⚡ ¡Súper Tie-Break!",
-                            "Tensión máxima. El partido se define en el STB.",
-                          );
-                        }
-                      }
-                      if (estadoNuevo.retrasado && !estadoViejo.retrasado) {
-                        enviarNotificacionLocal(
-                          "⚠️ Partido Demorado",
-                          "Un cruce fue marcado con demora. Revisá la app.",
-                        );
-                      }
-                    }
-                  });
-                }
-
-                if (datos.resultados) {
-                  Object.keys(datos.resultados).forEach((cruceId) => {
-                    const resNuevo = datos.resultados[cruceId];
-                    const resViejo = viejos.resultados
-                      ? viejos.resultados[cruceId]
-                      : null;
-
-                    if (resNuevo !== resViejo) {
-                      if (resNuevo === true) {
-                        enviarNotificacionLocal(
-                          "✅ ¡Partido Ganado!",
-                          "Punto adentro. ¡Tremendo triunfo del equipo!",
-                        );
-                      } else if (
-                        resNuevo === false &&
-                        resViejo !== null &&
-                        resViejo !== undefined
-                      ) {
-                        enviarNotificacionLocal(
-                          "❌ Partido Perdido",
-                          "Caímos en este cruce, pero seguimos sumando experiencia.",
-                        );
-                      }
-                    }
-                  });
-                }
-
-                if (
-                  datos.crucesFinales &&
-                  datos.crucesFinales.length > 0 &&
-                  (!viejos.crucesFinales || viejos.crucesFinales.length === 0)
-                ) {
-                  enviarNotificacionLocal(
-                    "🏆 ¡Play-offs Confirmados!",
-                    "Ya podés ver el cuadro completo de la fase final y los próximos cruces.",
-                  );
-                }
+              if (viejos.fechas && datos.fechas) {
+                datos.fechas.forEach((fechaNueva, index) => {
+                  const fechaVieja = viejos.fechas[index];
+                  if (
+                    fechaVieja &&
+                    !fechaVieja.convocada &&
+                    fechaNueva.convocada
+                  ) {
+                    enviarNotificacionLocal(
+                      "📅 ¡Atención Equipo!",
+                      `Ya está la convocatoria finalizada y publicada para la Fecha ${fechaNueva.numero}. Ingresá para ver tu horario.`,
+                    );
+                  }
+                });
               }
 
-              datosAnteriores.current = datos;
-              esPrimeraCarga.current = false;
+              if (datos.estadoPartidos) {
+                Object.keys(datos.estadoPartidos).forEach((partidoId) => {
+                  const estadoNuevo = datos.estadoPartidos[partidoId];
+                  const estadoViejo = viejos.estadoPartidos
+                    ? viejos.estadoPartidos[partidoId]
+                    : null;
 
-              isReceivingData.current = true;
-              setNumEquipos(datos.numEquipos || 11);
-              setEquipos(datos.equipos || []);
-              setBaseEquipos(datos.baseEquipos || EQUIPOS_POR_DEFECTO);
-              setFechas(datos.fechas || []);
-              setResultados(datos.resultados || {});
-              setEstadoPartidos(datos.estadoPartidos || {});
-              setPosiciones(datos.posiciones || {});
-              setCrucesFinales(datos.crucesFinales || []);
-              setZonasConfig(datos.zonasConfig || { zona1: [], zona2: [] });
-              setPlayoffAvances(datos.playoffAvances || {});
-              setLastSync(datos.ultimaActualizacion);
-              setSyncStatus("synced");
-              localStorage.setItem("goat_torneo_data", JSON.stringify(datos));
-              setTimeout(() => {
-                isReceivingData.current = false;
-              }, 1500);
+                  if (estadoNuevo && estadoViejo) {
+                    if (
+                      estadoNuevo.estado === "en_juego" &&
+                      estadoViejo.estado !== "en_juego"
+                    ) {
+                      enviarNotificacionLocal(
+                        "🎾 Partido en Juego",
+                        "Comenzó un nuevo cruce. Seguí el resultado en vivo en la app.",
+                      );
+                    }
+                    if (estadoNuevo.parciales !== estadoViejo.parciales) {
+                      if (estadoNuevo.parciales === "1-up") {
+                        enviarNotificacionLocal(
+                          "🔥 ¡1° Set Arriba!",
+                          "Excelente arranque, aseguramos el primer set.",
+                        );
+                      } else if (estadoNuevo.parciales === "1-down") {
+                        enviarNotificacionLocal(
+                          "⚠️ 1° Set Abajo",
+                          "Se nos escapó el primero, ¡a remontar!",
+                        );
+                      } else if (estadoNuevo.parciales === "super") {
+                        enviarNotificacionLocal(
+                          "⚡ ¡Súper Tie-Break!",
+                          "Tensión máxima. El partido se define en el STB.",
+                        );
+                      }
+                    }
+                    if (estadoNuevo.retrasado && !estadoViejo.retrasado) {
+                      enviarNotificacionLocal(
+                        "⚠️ Partido Demorado",
+                        "Un cruce fue marcado con demora. Revisá la app.",
+                      );
+                    }
+                  }
+                });
+              }
+
+              if (datos.resultados) {
+                Object.keys(datos.resultados).forEach((cruceId) => {
+                  const resNuevo = datos.resultados[cruceId];
+                  const resViejo = viejos.resultados
+                    ? viejos.resultados[cruceId]
+                    : null;
+
+                  if (resNuevo !== resViejo) {
+                    if (resNuevo === true) {
+                      enviarNotificacionLocal(
+                        "✅ ¡Partido Ganado!",
+                        "Punto adentro. ¡Tremendo triunfo del equipo!",
+                      );
+                    } else if (
+                      resNuevo === false &&
+                      resViejo !== null &&
+                      resViejo !== undefined
+                    ) {
+                      enviarNotificacionLocal(
+                        "❌ Partido Perdido",
+                        "Caímos en este cruce, pero seguimos sumando experiencia.",
+                      );
+                    }
+                  }
+                });
+              }
+
+              if (
+                datos.crucesFinales &&
+                datos.crucesFinales.length > 0 &&
+                (!viejos.crucesFinales || viejos.crucesFinales.length === 0)
+              ) {
+                enviarNotificacionLocal(
+                  "🏆 ¡Play-offs Confirmados!",
+                  "Ya podés ver el cuadro completo de la fase final y los próximos cruces.",
+                );
+              }
             }
+
+            datosAnteriores.current = datos;
+            esPrimeraCarga.current = false;
+
+            isReceivingData.current = true;
+            setNumEquipos(datos.numEquipos || 11);
+            setEquipos(datos.equipos || []);
+            setBaseEquipos(datos.baseEquipos || EQUIPOS_POR_DEFECTO);
+            setFechas(datos.fechas || []);
+            setResultados(datos.resultados || {});
+            setEstadoPartidos(datos.estadoPartidos || {});
+            setPosiciones(datos.posiciones || {});
+            setCrucesFinales(datos.crucesFinales || []);
+            setZonasConfig(datos.zonasConfig || { zona1: [], zona2: [] });
+            setPlayoffAvances(datos.playoffAvances || {});
+            setLastSync(datos.ultimaActualizacion);
+            setSyncStatus("synced");
+            localStorage.setItem("goat_torneo_data", JSON.stringify(datos));
+            setTimeout(() => {
+              isReceivingData.current = false;
+            }, 300);
           });
 
           return () => {
@@ -1472,16 +1078,33 @@
             userRole !== "jugador" &&
             (equipos.length > 0 || fechas.length > 0)
           ) {
+            if (saveTimeoutRef.current) {
+              clearTimeout(saveTimeoutRef.current);
+            }
             setSyncStatus("syncing");
-            guardarEnFirebase(datos)
-              .then((tiempoExacto) => {
-                setSyncStatus("synced");
-                setLastSync(tiempoExacto);
-              })
-              .catch((error) => {
-                console.error("Error al sincronizar:", error);
-                setSyncStatus("error");
-              });
+            saveTimeoutRef.current = setTimeout(() => {
+              saveTimeoutRef.current = null;
+              isSavingRef.current = true;
+              guardarEnFirebase(datos)
+                .then((tiempoExacto) => {
+                  lastLocalSaveRef.current = tiempoExacto;
+                  datosAnteriores.current = {
+                    ...datos,
+                    ultimaActualizacion: tiempoExacto,
+                  };
+                  setSyncStatus("synced");
+                  setLastSync(tiempoExacto);
+                })
+                .catch((error) => {
+                  console.error("Error al sincronizar:", error);
+                  setSyncStatus("error");
+                })
+                .finally(() => {
+                  setTimeout(() => {
+                    isSavingRef.current = false;
+                  }, 300);
+                });
+            }, 350);
           }
         }, [
           numEquipos,
@@ -1887,54 +1510,70 @@
             };
           });
 
-          fechas.forEach((fecha, fechaIdx) => {
-            if (!fecha || !fecha.partidos) return;
-            if (userRole === "jugador" && !fecha.convocada) return;
-            if (
-              fecha.fechaCalendario &&
-              new Date(fecha.fechaCalendario + "T23:59:59") > new Date()
-            )
-              return;
+          const fechasVisiblesStats = fechas.map((fecha) =>
+            userRole === "jugador" && (!fecha || !fecha.convocada)
+              ? null
+              : fecha,
+          );
 
-            fecha.partidos.forEach((partido) => {
-              if (partido.jugadores && partido.jugadores.length > 0) {
-                const key = `${fechaIdx}-${partido.id}`;
-                const ganado = resultados[key] || false;
-                const esSingle = partido.numJugadores === 1;
-                partido.jugadores.forEach((jugador) => {
-                  if (stats.jugadores[jugador]) {
-                    if (esSingle)
-                      stats.jugadores[jugador].singles[
-                        ganado ? "ganados" : "perdidos"
-                      ]++;
-                    else
-                      stats.jugadores[jugador].dobles[
-                        ganado ? "ganados" : "perdidos"
-                      ]++;
-                    stats.jugadores[jugador].total[
-                      ganado ? "ganados" : "perdidos"
-                    ]++;
-                  }
-                });
-                if (!esSingle && partido.jugadores.length === 2) {
-                  const parejaKey = [...partido.jugadores].sort().join(" - ");
-                  if (!stats.parejas[parejaKey])
-                    stats.parejas[parejaKey] = {
-                      ganados: 0,
-                      perdidos: 0,
-                      fechas: [],
-                    };
-                  stats.parejas[parejaKey][ganado ? "ganados" : "perdidos"]++;
-                  stats.parejas[parejaKey].fechas.push({
-                    fecha: fecha.numero,
-                    rival: fecha.rival,
-                    tipo: partido.tipo,
-                    resultado: ganado,
-                  });
-                }
+          const historial =
+            typeof extraerHistorialPartidos === "function"
+              ? extraerHistorialPartidos(
+                  {
+                    fechas: fechasVisiblesStats,
+                    resultados,
+                    estadoPartidos,
+                  },
+                  playoffData,
+                )
+              : [];
+
+          historial.forEach((partido) => {
+            if (!partido.jugadores || partido.jugadores.length === 0) return;
+            const ganado = Boolean(partido.ganado);
+            const esSingle = partido.numJugadores === 1;
+
+            partido.jugadores.forEach((jugador) => {
+              if (!stats.jugadores[jugador]) {
+                stats.jugadores[jugador] = {
+                  singles: { ganados: 0, perdidos: 0 },
+                  dobles: { ganados: 0, perdidos: 0 },
+                  total: { ganados: 0, perdidos: 0 },
+                };
               }
+              if (esSingle) {
+                stats.jugadores[jugador].singles[
+                  ganado ? "ganados" : "perdidos"
+                ]++;
+              } else {
+                stats.jugadores[jugador].dobles[
+                  ganado ? "ganados" : "perdidos"
+                ]++;
+              }
+              stats.jugadores[jugador].total[
+                ganado ? "ganados" : "perdidos"
+              ]++;
             });
+
+            if (!esSingle && partido.jugadores.length === 2) {
+              const parejaKey = [...partido.jugadores].sort().join(" - ");
+              if (!stats.parejas[parejaKey]) {
+                stats.parejas[parejaKey] = {
+                  ganados: 0,
+                  perdidos: 0,
+                  fechas: [],
+                };
+              }
+              stats.parejas[parejaKey][ganado ? "ganados" : "perdidos"]++;
+              stats.parejas[parejaKey].fechas.push({
+                fecha: partido.instancia,
+                rival: partido.rival,
+                tipo: partido.tipo,
+                resultado: ganado,
+              });
+            }
           });
+
           return stats;
         };
 
@@ -2699,8 +2338,24 @@
 
         useEffect(() => {
           if (jugadorSeleccionado && fechasVisibles.length > 0) {
-            const ultimaFechaIdx = fechasVisibles.length - 1;
-            setFechasExpandidas({ [ultimaFechaIdx]: true });
+            let ultimaFechaConPartidos = -1;
+            fechasVisibles.forEach((f, idx) => {
+              if (
+                f?.partidos?.some(
+                  (p) =>
+                    p.jugadores &&
+                    p.jugadores.includes(jugadorSeleccionado) &&
+                    p.horario,
+                )
+              ) {
+                ultimaFechaConPartidos = idx;
+              }
+            });
+            if (ultimaFechaConPartidos !== -1) {
+              setFechasExpandidas({ [ultimaFechaConPartidos]: true });
+            } else {
+              setFechasExpandidas({});
+            }
           }
         }, [jugadorSeleccionado, fechasVisibles.length]);
 

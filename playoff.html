@@ -17,6 +17,9 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
+    <!-- Núcleo compartido -->
+    <script src="goat-core.js?v=1"></script>
+
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         body { background: radial-gradient(circle at center, #1a1a1a 0%, #000 100%); color: #fff; min-height: 100vh; padding: 10px; overflow-x: hidden; }
@@ -133,166 +136,16 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        const firebaseConfig = {
-            apiKey: "AIzaSy" + "CF7n8W4aKKEeK7T_mUhO5MJLuTeP-YQT8",
-            authDomain: "hub-universitario.firebaseapp.com",
-            databaseURL: "https://hub-universitario-default-rtdb.firebaseio.com",
-            projectId: "hub-universitario",
-            storageBucket: "hub-universitario.firebasestorage.app",
-            messagingSenderId: "642915679228",
-            appId: "1:642915679228:web:e6e48b25869d74c14cfe87"
-        };
-
-        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const database = firebase.database();
-
-        const PARTIDOS = [
-            { id: 9, tipo: "Dobles Damas A/B", categorias: ["damas_a", "damas_b"], numJugadores: 2, grupo: "damas" },
-            { id: 21, tipo: "Dobles Damas A", categorias: ["damas_a"], numJugadores: 2, grupo: "damas" },
-            { id: 16, tipo: "Dobles Damas B", categorias: ["damas_b"], numJugadores: 2, grupo: "damas" },
-            { id: 26, tipo: "Dobles Damas B/C", categorias: ["damas_b", "damas_c"], numJugadores: 2, grupo: "damas" },
-            { id: 1, tipo: "Dobles Damas C-1", categorias: ["damas_c"], numJugadores: 2, grupo: "damas" },
-            { id: 22, tipo: "Dobles Damas C-2", categorias: ["damas_c"], numJugadores: 2, grupo: "damas" },
-            { id: 4, tipo: "Mixto D (Dama A + Cab 2da)", categorias: ["damas_a", "caballeros_2da"], numJugadores: 2, mixto: true, grupo: "mixtos" },
-            { id: 14, tipo: "Mixto A (Dama A + Cab 3ra)", categorias: ["damas_a", "caballeros_3ra"], numJugadores: 2, mixto: true, grupo: "mixtos" },
-            { id: 19, tipo: "Mixto B (Dama B + Cab 4ta)", categorias: ["damas_b", "caballeros_4ta"], numJugadores: 2, mixto: true, grupo: "mixtos" },
-            { id: 11, tipo: "Mixto E (Dama B + Cab 5ta)", categorias: ["damas_b", "caballeros_5ta"], numJugadores: 2, mixto: true, grupo: "mixtos" },
-            { id: 8, tipo: "Mixto C (Dama C + Cab 5ta)", categorias: ["damas_c", "caballeros_5ta"], numJugadores: 2, mixto: true, grupo: "mixtos" },
-            { id: 20, tipo: "Single Caballero 2da", categorias: ["caballeros_2da"], numJugadores: 1, grupo: "singles" },
-            { id: 10, tipo: "Single Caballero 3ra", categorias: ["caballeros_3ra"], numJugadores: 1, grupo: "singles" },
-            { id: 6, tipo: "Single Caballero 4ta", categorias: ["caballeros_4ta"], numJugadores: 1, grupo: "singles" },
-            { id: 24, tipo: "Single Caballero 5ta", categorias: ["caballeros_5ta"], numJugadores: 1, grupo: "singles" },
-            { id: 7, tipo: "Dobles Caballeros 2da/2da", categorias: ["caballeros_2da"], numJugadores: 2, grupo: "dobles_puros" },
-            { id: 15, tipo: "Dobles Caballeros 2da", categorias: ["caballeros_2da"], numJugadores: 2, grupo: "dobles_puros" },
-            { id: 5, tipo: "Dobles Caballeros 3ra/3ra", categorias: ["caballeros_3ra"], numJugadores: 2, grupo: "dobles_puros" },
-            { id: 18, tipo: "Dobles Caballeros 3ra", categorias: ["caballeros_3ra"], numJugadores: 2, grupo: "dobles_puros" },
-            { id: 12, tipo: "Dobles Caballeros 4ta/4ta", categorias: ["caballeros_4ta"], numJugadores: 2, grupo: "dobles_puros" },
-            { id: 23, tipo: "Dobles Caballeros 4ta", categorias: ["caballeros_4ta"], numJugadores: 2, grupo: "dobles_puros" },
-            { id: 3, tipo: "Dobles Caballeros 5ta/5ta", categorias: ["caballeros_5ta"], numJugadores: 2, grupo: "dobles_puros" },
-            { id: 13, tipo: "Dobles Caballeros 5ta", categorias: ["caballeros_5ta"], numJugadores: 2, grupo: "dobles_puros" },
-            { id: 25, tipo: "Dobles Caballeros 2da/3ra", categorias: ["caballeros_2da", "caballeros_3ra"], numJugadores: 2, grupo: "dobles_combinados" },
-            { id: 2, tipo: "Dobles Caballeros 3ra/4ta", categorias: ["caballeros_3ra", "caballeros_4ta"], numJugadores: 2, grupo: "dobles_combinados" },
-            { id: 17, tipo: "Dobles Caballeros 4ta/5ta", categorias: ["caballeros_4ta", "caballeros_5ta"], numJugadores: 2, grupo: "dobles_combinados" }
-        ];
-
-        const JUGADORES_GOAT = {
-            caballeros_2da: [ { nombre: "Maxi", categoria: "caballeros_2da" }, { nombre: "Hernan", categoria: "caballeros_2da" }, { nombre: "Walter", categoria: "caballeros_2da", capitan: true }, { nombre: "Charly", categoria: "caballeros_2da" } ],
-            caballeros_3ra: [ { nombre: "Mariano", categoria: "caballeros_3ra" }, { nombre: "Tomy", categoria: "caballeros_3ra" }, { nombre: "Nico", categoria: "caballeros_3ra" }, { nombre: "Chicho", categoria: "caballeros_3ra" } ],
-            caballeros_4ta: [ { nombre: "Rodri", categoria: "caballeros_4ta" }, { nombre: "Marce", categoria: "caballeros_4ta" }, { nombre: "Facu", categoria: "caballeros_4ta" }, { nombre: "Santi", categoria: "caballeros_4ta" } ],
-            caballeros_5ta: [ { nombre: "Toto", categoria: "caballeros_5ta" }, { nombre: "Tibu", categoria: "caballeros_5ta" }, { nombre: "Bocha", categoria: "caballeros_5ta" }, { nombre: "Peka", categoria: "caballeros_5ta" }, { nombre: "Nacho", categoria: "caballeros_5ta" } ],
-            damas_a: [ { nombre: "Caro Demaría", categoria: "damas_a" }, { nombre: "Kari", categoria: "damas_a" }, { nombre: "Grace", categoria: "damas_a" } ],
-            damas_b: [ { nombre: "Mariana", categoria: "damas_b" }, { nombre: "Caro Razquin", categoria: "damas_b" }, { nombre: "Beltra", categoria: "damas_b" } ],
-            damas_c: [ { nombre: "Nelly", categoria: "damas_c" }, { nombre: "Marina", categoria: "damas_c" }, { nombre: "Lulu", categoria: "damas_c" }, { nombre: "Caro Sorbi", categoria: "damas_c" } ]
-        };
-
         const { useState, useEffect } = React;
 
-        const GRILLAS_AUTOMATICAS = {
-            1: [
-                { id: 3, dia: 'sabado', hora: '09:00', pos: 1 },  { id: 14, dia: 'sabado', hora: '09:00', pos: 2 },
-                { id: 15, dia: 'sabado', hora: '10:30', pos: 1 }, { id: 16, dia: 'sabado', hora: '10:30', pos: 2 },
-                { id: 17, dia: 'sabado', hora: '12:00', pos: 1 }, { id: 18, dia: 'sabado', hora: '12:00', pos: 2 },
-                { id: 19, dia: 'sabado', hora: '13:30', pos: 1 }, { id: 20, dia: 'sabado', hora: '13:30', pos: 2 },
-                { id: 21, dia: 'sabado', hora: '15:00', pos: 1 }, { id: 1, dia: 'sabado', hora: '15:00', pos: 2 },
-                { id: 23, dia: 'sabado', hora: '16:30', pos: 1 }, { id: 24, dia: 'sabado', hora: '16:30', pos: 2 },
-                { id: 25, dia: 'sabado', hora: '17:45', pos: 1 }, { id: 26, dia: 'sabado', hora: '17:45', pos: 2 },
-                { id: 22, dia: 'domingo', hora: '09:00', pos: 1 }, { id: 2, dia: 'domingo', hora: '09:00', pos: 2 },
-                { id: 13, dia: 'domingo', hora: '10:30', pos: 1 }, { id: 4, dia: 'domingo', hora: '10:30', pos: 2 },
-                { id: 5, dia: 'domingo', hora: '12:00', pos: 1 },  { id: 6, dia: 'domingo', hora: '12:00', pos: 2 },
-                { id: 7, dia: 'domingo', hora: '13:30', pos: 1 },  { id: 8, dia: 'domingo', hora: '13:30', pos: 2 },
-                { id: 9, dia: 'domingo', hora: '15:00', pos: 1 },  { id: 10, dia: 'domingo', hora: '15:00', pos: 2 },
-                { id: 11, dia: 'domingo', hora: '16:30', pos: 1 }, { id: 12, dia: 'domingo', hora: '16:30', pos: 2 }
-            ],
-            2: [
-                { id: 18, dia: 'sabado', hora: '09:00', pos: 1 }, { id: 6, dia: 'sabado', hora: '09:00', pos: 2 },
-                { id: 9, dia: 'sabado', hora: '10:30', pos: 1 },  { id: 8, dia: 'sabado', hora: '10:30', pos: 2 },
-                { id: 15, dia: 'sabado', hora: '12:00', pos: 1 }, { id: 10, dia: 'sabado', hora: '12:00', pos: 2 },
-                { id: 11, dia: 'sabado', hora: '13:30', pos: 1 }, { id: 23, dia: 'sabado', hora: '13:30', pos: 2 },
-                { id: 1, dia: 'sabado', hora: '15:00', pos: 1 },  { id: 25, dia: 'sabado', hora: '15:00', pos: 2 },
-                { id: 13, dia: 'sabado', hora: '16:30', pos: 1 }, { id: 4, dia: 'sabado', hora: '16:30', pos: 2 },
-                { id: 2, dia: 'sabado', hora: '17:45', pos: 1 },  { id: 26, dia: 'sabado', hora: '17:45', pos: 2 },
-                { id: 21, dia: 'domingo', hora: '09:00', pos: 1 }, { id: 22, dia: 'domingo', hora: '09:00', pos: 2 },
-                { id: 17, dia: 'domingo', hora: '10:30', pos: 1 }, { id: 24, dia: 'domingo', hora: '10:30', pos: 2 },
-                { id: 7, dia: 'domingo', hora: '12:00', pos: 1 },  { id: 14, dia: 'domingo', hora: '12:00', pos: 2 },
-                { id: 3, dia: 'domingo', hora: '13:30', pos: 1 },  { id: 19, dia: 'domingo', hora: '13:30', pos: 2 },
-                { id: 20, dia: 'domingo', hora: '15:00', pos: 1 }, { id: 5, dia: 'domingo', hora: '15:00', pos: 2 },
-                { id: 12, dia: 'domingo', hora: '16:30', pos: 1 }, { id: 16, dia: 'domingo', hora: '16:30', pos: 2 }
-            ],
-            3: [
-                { id: 3, dia: 'sabado', hora: '09:00', pos: 1 },  { id: 4, dia: 'sabado', hora: '09:00', pos: 2 },
-                { id: 26, dia: 'sabado', hora: '10:30', pos: 1 }, { id: 2, dia: 'sabado', hora: '10:30', pos: 2 },
-                { id: 20, dia: 'sabado', hora: '12:00', pos: 1 }, { id: 24, dia: 'sabado', hora: '12:00', pos: 2 },
-                { id: 23, dia: 'sabado', hora: '13:30', pos: 1 }, { id: 14, dia: 'sabado', hora: '13:30', pos: 2 },
-                { id: 15, dia: 'sabado', hora: '15:00', pos: 1 }, { id: 16, dia: 'sabado', hora: '15:00', pos: 2 },
-                { id: 6, dia: 'sabado', hora: '16:30', pos: 1 },  { id: 18, dia: 'sabado', hora: '16:30', pos: 2 },
-                { id: 9, dia: 'sabado', hora: '17:45', pos: 1 },  { id: 1, dia: 'sabado', hora: '17:45', pos: 2 },
-                { id: 11, dia: 'domingo', hora: '09:00', pos: 1 }, { id: 25, dia: 'domingo', hora: '09:00', pos: 2 },
-                { id: 17, dia: 'domingo', hora: '10:30', pos: 1 }, { id: 22, dia: 'domingo', hora: '10:30', pos: 2 },
-                { id: 5, dia: 'domingo', hora: '12:00', pos: 1 },  { id: 19, dia: 'domingo', hora: '12:00', pos: 2 },
-                { id: 13, dia: 'domingo', hora: '13:30', pos: 1 }, { id: 7, dia: 'domingo', hora: '13:30', pos: 2 },
-                { id: 21, dia: 'domingo', hora: '15:00', pos: 1 }, { id: 12, dia: 'domingo', hora: '15:00', pos: 2 },
-                { id: 8, dia: 'domingo', hora: '16:30', pos: 1 },  { id: 10, dia: 'domingo', hora: '16:30', pos: 2 }
-            ],
-            4: [
-                { id: 1, dia: 'sabado', hora: '09:00', pos: 1 },  { id: 19, dia: 'sabado', hora: '09:00', pos: 2 },
-                { id: 25, dia: 'sabado', hora: '10:30', pos: 1 }, { id: 3, dia: 'sabado', hora: '10:30', pos: 2 },
-                { id: 23, dia: 'sabado', hora: '12:00', pos: 1 }, { id: 21, dia: 'sabado', hora: '12:00', pos: 2 },
-                { id: 18, dia: 'sabado', hora: '13:30', pos: 1 }, { id: 11, dia: 'sabado', hora: '13:30', pos: 2 },
-                { id: 15, dia: 'sabado', hora: '15:00', pos: 1 }, { id: 24, dia: 'sabado', hora: '15:00', pos: 2 },
-                { id: 2, dia: 'sabado', hora: '16:30', pos: 1 },  { id: 26, dia: 'sabado', hora: '16:30', pos: 2 },
-                { id: 4, dia: 'sabado', hora: '17:45', pos: 1 },  { id: 17, dia: 'sabado', hora: '17:45', pos: 2 },
-                { id: 10, dia: 'domingo', hora: '09:00', pos: 1 }, { id: 8, dia: 'domingo', hora: '09:00', pos: 2 },
-                { id: 7, dia: 'domingo', hora: '10:30', pos: 1 },  { id: 9, dia: 'domingo', hora: '10:30', pos: 2 },
-                { id: 5, dia: 'domingo', hora: '12:00', pos: 1 },  { id: 13, dia: 'domingo', hora: '12:00', pos: 2 },
-                { id: 6, dia: 'domingo', hora: '13:30', pos: 1 },  { id: 22, dia: 'domingo', hora: '13:30', pos: 2 },
-                { id: 14, dia: 'domingo', hora: '15:00', pos: 1 }, { id: 16, dia: 'domingo', hora: '15:00', pos: 2 },
-                { id: 20, dia: 'domingo', hora: '16:30', pos: 1 }, { id: 12, dia: 'domingo', hora: '16:30', pos: 2 }
-            ],
-            5: [
-                { id: 26, dia: 'sabado', hora: '09:00', pos: 1 }, { id: 23, dia: 'sabado', hora: '09:00', pos: 2 },
-                { id: 4, dia: 'sabado', hora: '10:30', pos: 1 },  { id: 10, dia: 'sabado', hora: '10:30', pos: 2 },
-                { id: 6, dia: 'sabado', hora: '12:00', pos: 1 },  { id: 11, dia: 'sabado', hora: '12:00', pos: 2 },
-                { id: 20, dia: 'sabado', hora: '13:30', pos: 1 }, { id: 18, dia: 'sabado', hora: '13:30', pos: 2 },
-                { id: 1, dia: 'sabado', hora: '15:00', pos: 1 },  { id: 9, dia: 'sabado', hora: '15:00', pos: 2 },
-                { id: 2, dia: 'sabado', hora: '16:30', pos: 1 },  { id: 15, dia: 'sabado', hora: '16:30', pos: 2 },
-                { id: 3, dia: 'sabado', hora: '17:45', pos: 1 },  { id: 8, dia: 'sabado', hora: '17:45', pos: 2 },
-                { id: 16, dia: 'domingo', hora: '09:00', pos: 1 }, { id: 17, dia: 'domingo', hora: '09:00', pos: 2 },
-                { id: 7, dia: 'domingo', hora: '10:30', pos: 1 },  { id: 14, dia: 'domingo', hora: '10:30', pos: 2 },
-                { id: 13, dia: 'domingo', hora: '12:00', pos: 1 }, { id: 22, dia: 'domingo', hora: '12:00', pos: 2 },
-                { id: 5, dia: 'domingo', hora: '13:30', pos: 1 },  { id: 19, dia: 'domingo', hora: '13:30', pos: 2 },
-                { id: 21, dia: 'domingo', hora: '15:00', pos: 1 }, { id: 24, dia: 'domingo', hora: '15:00', pos: 2 },
-                { id: 12, dia: 'domingo', hora: '16:30', pos: 1 }, { id: 25, dia: 'domingo', hora: '16:30', pos: 2 }
-            ],
-            6: [
-                { id: 17, dia: 'sabado', hora: '09:00', pos: 1 }, { id: 1, dia: 'sabado', hora: '09:00', pos: 2 },
-                { id: 4, dia: 'sabado', hora: '10:30', pos: 1 },  { id: 18, dia: 'sabado', hora: '10:30', pos: 2 },
-                { id: 26, dia: 'sabado', hora: '12:00', pos: 1 }, { id: 24, dia: 'sabado', hora: '12:00', pos: 2 },
-                { id: 2, dia: 'sabado', hora: '13:30', pos: 1 },  { id: 15, dia: 'sabado', hora: '13:30', pos: 2 },
-                { id: 19, dia: 'sabado', hora: '15:00', pos: 1 }, { id: 13, dia: 'sabado', hora: '15:00', pos: 2 },
-                { id: 25, dia: 'sabado', hora: '16:30', pos: 1 }, { id: 21, dia: 'sabado', hora: '16:30', pos: 2 },
-                { id: 11, dia: 'sabado', hora: '17:45', pos: 1 }, { id: 23, dia: 'sabado', hora: '17:45', pos: 2 },
-                { id: 20, dia: 'domingo', hora: '09:00', pos: 1 }, { id: 16, dia: 'domingo', hora: '09:00', pos: 2 },
-                { id: 14, dia: 'domingo', hora: '10:30', pos: 1 }, { id: 7, dia: 'domingo', hora: '10:30', pos: 2 },
-                { id: 3, dia: 'domingo', hora: '12:00', pos: 1 },  { id: 22, dia: 'domingo', hora: '12:00', pos: 2 },
-                { id: 6, dia: 'domingo', hora: '13:30', pos: 1 },  { id: 5, dia: 'domingo', hora: '13:30', pos: 2 },
-                { id: 8, dia: 'domingo', hora: '15:00', pos: 1 },  { id: 12, dia: 'domingo', hora: '15:00', pos: 2 },
-                { id: 10, dia: 'domingo', hora: '16:30', pos: 1 }, { id: 9, dia: 'domingo', hora: '16:30', pos: 2 }
-            ],
-            7: [
-                { id: 16, dia: 'sabado', hora: '09:00', pos: 1 }, { id: 15, dia: 'sabado', hora: '09:00', pos: 2 },
-                { id: 14, dia: 'sabado', hora: '10:30', pos: 1 }, { id: 17, dia: 'sabado', hora: '10:30', pos: 2 },
-                { id: 20, dia: 'sabado', hora: '12:00', pos: 1 }, { id: 1, dia: 'sabado', hora: '12:00', pos: 2 },
-                { id: 23, dia: 'sabado', hora: '13:30', pos: 1 }, { id: 24, dia: 'sabado', hora: '13:30', pos: 2 },
-                { id: 25, dia: 'sabado', hora: '15:00', pos: 1 }, { id: 9, dia: 'sabado', hora: '15:00', pos: 2 },
-                { id: 3, dia: 'sabado', hora: '16:30', pos: 1 },  { id: 6, dia: 'sabado', hora: '16:30', pos: 2 },
-                { id: 8, dia: 'sabado', hora: '17:45', pos: 1 },  { id: 18, dia: 'sabado', hora: '17:45', pos: 2 },
-                { id: 26, dia: 'domingo', hora: '09:00', pos: 1 }, { id: 10, dia: 'domingo', hora: '09:00', pos: 2 },
-                { id: 12, dia: 'domingo', hora: '10:30', pos: 1 }, { id: 13, dia: 'domingo', hora: '10:30', pos: 2 },
-                { id: 4, dia: 'domingo', hora: '12:00', pos: 1 },  { id: 2, dia: 'domingo', hora: '12:00', pos: 2 },
-                { id: 11, dia: 'domingo', hora: '13:30', pos: 1 }, { id: 21, dia: 'domingo', hora: '13:30', pos: 2 },
-                { id: 22, dia: 'domingo', hora: '15:00', pos: 1 }, { id: 5, dia: 'domingo', hora: '15:00', pos: 2 },
-                { id: 7, dia: 'domingo', hora: '16:30', pos: 1 },  { id: 19, dia: 'domingo', hora: '16:30', pos: 2 }
-            ]
+        const formatearNombreGrilla = (key) => {
+            if (!key) return '';
+            const str = String(key);
+            if (str.startsWith('grilla_')) {
+                return 'Grilla ' + str.replace('grilla_', '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+            }
+            return `Grilla ${str}`;
         };
 
         const calcularPuntosCruce = (cruce) => {
@@ -311,7 +164,14 @@
 
         const EditorGrillasModal = ({ playoffData, onClose, mostrarAlerta }) => {
             const [grillasConfig, setGrillasConfig] = useState(playoffData.grillas_config || JSON.parse(JSON.stringify(GRILLAS_AUTOMATICAS)));
-            const [selectedG, setSelectedG] = useState(1);
+            const keysGrillas = Object.keys(grillasConfig || {});
+            const [selectedG, setSelectedG] = useState(keysGrillas[0] || '');
+
+            useEffect(() => {
+                if (!selectedG && keysGrillas.length > 0) {
+                    setSelectedG(keysGrillas[0]);
+                }
+            }, [keysGrillas.length]);
 
             const handleChange = (idx, field, value) => {
                 const newG = { ...grillasConfig };
@@ -338,8 +198,10 @@
                         <p style={{color: '#aaa', fontSize: '13px', marginBottom: '15px'}}>Modificá las matrices oficiales de programación. Los cambios aplicarán a futuros usos de asignación automática.</p>
                         
                         <div style={{display: 'flex', gap: '10px', marginBottom: '15px', overflowX: 'auto'}}>
-                            {[1, 2, 3, 4, 5, 6, 7].map(g => (
-                                <button key={g} className={`tab-btn ${selectedG === g ? 'active' : ''}`} onClick={() => setSelectedG(g)}>Grilla {g}</button>
+                            {keysGrillas.map(g => (
+                                <button key={g} className={`tab-btn ${selectedG === g ? 'active' : ''}`} onClick={() => setSelectedG(g)}>
+                                    {formatearNombreGrilla(g)}
+                                </button>
                             ))}
                         </div>
 
@@ -438,6 +300,7 @@
             const [jugadorSeleccionado, setJugadorSeleccionado] = useState('');
 
             const esGestion = userRole === 'admin' || userRole === 'capitan';
+            const configGrillasActiva = playoffData.grillas_config || GRILLAS_AUTOMATICAS;
 
             useEffect(() => {
                 if (serieDefinida && cruce.ganador !== (ptsGoat >= 140 ? 'GOAT' : rival)) {
@@ -496,11 +359,11 @@
 
             const aplicarGrillaAutomatica = () => {
                 if (userRole !== 'admin') return;
-                const configActiva = playoffData.grillas_config || GRILLAS_AUTOMATICAS;
-                if (!configActiva[grillaSeleccionada]) return;
+                if (!configGrillasActiva[grillaSeleccionada]) return;
+                const nombreLegible = formatearNombreGrilla(grillaSeleccionada);
                 
-                mostrarConfirmacion('Aplicar Grilla', `¿Aplicar Grilla ${grillaSeleccionada}? Esto borrará los horarios actuales y asignará los 26 partidos a sus canchas.`, () => {
-                    const grilla = configActiva[grillaSeleccionada];
+                mostrarConfirmacion('Aplicar Grilla', `¿Aplicar ${nombreLegible}? Esto borrará los horarios actuales y asignará los 26 partidos a sus canchas.`, () => {
+                    const grilla = configGrillasActiva[grillaSeleccionada];
                     let nuevosPartidos = { ...cruce.partidos };
 
                     Object.keys(nuevosPartidos).forEach(key => { 
@@ -513,7 +376,7 @@
                     });
 
                     savePlayoff(cruceId, { ...cruce, partidos: nuevosPartidos });
-                    mostrarAlerta('Éxito', `Grilla ${grillaSeleccionada} aplicada con éxito.`);
+                    mostrarAlerta('Éxito', `${nombreLegible} aplicada con éxito.`);
                     setGrillaSeleccionada(''); 
                 });
             };
@@ -873,7 +736,9 @@
                                             <label style={{color: '#d4af37'}}>🎲 Asignación Automática (Grillas Oficiales)</label>
                                             <select value={grillaSeleccionada} onChange={(e) => setGrillaSeleccionada(e.target.value)} style={{background: '#111'}}>
                                                 <option value="">-- Seleccionar Grilla --</option>
-                                                {[1, 2, 3, 4, 5, 6, 7].map(num => <option key={num} value={num}>Grilla {num}</option>)}
+                                                {Object.keys(configGrillasActiva).map(key => (
+                                                    <option key={key} value={key}>{formatearNombreGrilla(key)}</option>
+                                                ))}
                                             </select>
                                         </div>
                                         <button className="btn btn-warning" onClick={aplicarGrillaAutomatica} disabled={!grillaSeleccionada} style={{margin: 0, background: '#d4af37', color: '#000', fontWeight: 'bold'}}>
@@ -1091,17 +956,9 @@
             const [confirmState, setConfirmState] = useState({ show: false, title: '', msg: '', onConfirm: null });
             const [ganadorModal, setGanadorModal] = useState({ show: false, title: '', eq1: '', eq2: '', onSave: null });
 
-            const mostrarAlerta = (title, msg) => {
-                setAlertState({ show: true, title, msg });
-            };
-
-            const mostrarConfirmacion = (title, msg, onConfirmCallback) => {
-                setConfirmState({ show: true, title, msg, onConfirm: onConfirmCallback });
-            };
-
-            const mostrarGanadorModal = (title, eq1, eq2, onSaveCallback) => {
-                setGanadorModal({ show: true, title, eq1, eq2, onSave: onSaveCallback });
-            };
+            const mostrarAlerta = (title, msg) => setAlertState({ show: true, title, msg });
+            const mostrarConfirmacion = (title, msg, onConfirmCallback) => setConfirmState({ show: true, title, msg, onConfirm: onConfirmCallback });
+            const mostrarGanadorModal = (title, eq1, eq2, onSaveCallback) => setGanadorModal({ show: true, title, eq1, eq2, onSave: onSaveCallback });
 
             const calcularTablaGeneral = (dataTorneo = torneoData) => {
                 if (!dataTorneo) return [];
@@ -1117,19 +974,31 @@
                     const rival = fecha.rival;
                     if (tabla['GOAT'] && tabla[rival]) {
                         let puntosGOAT = 0; let puntosRival = 0;
+                        let jugadosCount = 0;
+
                         fecha.partidos.forEach(partido => {
-                            if (partido.jugadores && partido.jugadores.length > 0) {
-                                const key = `${fechaIdx}-${partido.id}`; 
-                                const ganado = dataTorneo.resultados?.[key] || false; 
-                                const esBonus = fecha.partidoBonus === partido.id; 
-                                const puntos = esBonus ? 20 : 10;
+                            const key = `${fechaIdx}-${partido.id}`;
+                            const esBonus = fecha.partidoBonus === partido.id;
+                            const puntos = esBonus ? 20 : 10;
+
+                            if (partido.wo === 'GOAT') {
+                                puntosGOAT += puntos;
+                                jugadosCount++;
+                            } else if (partido.wo === 'RIVAL') {
+                                puntosRival += puntos;
+                                jugadosCount++;
+                            } else if (partido.jugadores && partido.jugadores.length > 0) {
+                                const ganado = dataTorneo.resultados?.[key] || false;
                                 if (fecha.isClosed || dataTorneo.resultados?.hasOwnProperty(key)) {
+                                    jugadosCount++;
                                     if (ganado) puntosGOAT += puntos; else puntosRival += puntos;
                                 }
                             }
                         });
+
+                        const serieTerminada = fecha.isClosed || puntosGOAT >= 140 || puntosRival >= 140 || jugadosCount >= 26;
                         
-                        if (fecha.isClosed || puntosGOAT > 0 || puntosRival > 0) {
+                        if (serieTerminada || puntosGOAT > 0 || puntosRival > 0) {
                             if (tabla['GOAT']) {
                                 tabla['GOAT'].partidos++; tabla['GOAT'].puntosFavor += puntosGOAT; tabla['GOAT'].puntosContra += puntosRival; tabla['GOAT'].puntosTotales += puntosGOAT;
                                 if (puntosGOAT >= 140) tabla['GOAT'].ganados++; tabla['GOAT'].diferencia = tabla['GOAT'].puntosFavor - tabla['GOAT'].puntosContra;
@@ -1285,7 +1154,6 @@
             const cua3_1 = tablaGral[2]; const cua3_2 = getG('octavos_c', 'Ganador 8vos C'); 
             const cua4_1 = tablaGral[3]; const cua4_2 = tablaGral[4];                        
             
-            // SEMIS Y FINAL (LÓGICA GENÉRICA OFICIAL)
             const semi1_1 = getG('cuartos_1', 'Ganador Cruce 1'); 
             const semi1_2 = getG('cuartos_4', 'Ganador Cruce 4');
             
@@ -1364,7 +1232,10 @@
                                 )}
                             </div>
                         </div>
-                        <a href="index.html" className="btn" style={{background: '#1e3c72', color: 'white', textDecoration: 'none'}}>⬅ Volver a Fase Regular</a>
+                        <div style={{display: 'flex', gap: '10px', flexWrap: 'wrap'}}>
+                            <a href="estadisticas.html" className="btn btn-primary" style={{textDecoration: 'none'}}>📊 Estadísticas</a>
+                            <a href="index.html" className="btn" style={{background: '#1e3c72', color: 'white', textDecoration: 'none'}}>⬅ Volver a Fase Regular</a>
+                        </div>
                     </div>
 
                     <div className="bracket-container">
