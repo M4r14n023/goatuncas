@@ -848,6 +848,21 @@
         }, []);
 
         const [playoffData, setPlayoffData] = useState({});
+        const [edicionNombre, setEdicionNombre] = useState(
+          () =>
+            (typeof GOAT_TEMA_ACTUAL !== "undefined" &&
+              GOAT_TEMA_ACTUAL.edicionNombre) ||
+            "",
+        );
+
+        useEffect(() => {
+          const refApariencia = database.ref("goat_apariencia/edicionNombre");
+          const onEdicionChange = (snap) => {
+            setEdicionNombre(snap.val() || "");
+          };
+          refApariencia.on("value", onEdicionChange);
+          return () => refApariencia.off("value", onEdicionChange);
+        }, []);
         const isReceivingData = useRef(true);
         const esPrimeraCarga = useRef(true);
         const datosAnteriores = useRef(null);
@@ -1692,9 +1707,7 @@
                         lineHeight: "1.2",
                       }}
                     >
-                      Interclubes UNCAS
-                      <br />
-                      GOAT
+                      UNCASTT - GOAT{edicionNombre ? ` - ${edicionNombre}` : ""}
                     </h1>
                     <div
                       style={{
