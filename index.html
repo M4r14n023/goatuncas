@@ -26,6 +26,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="goat-core.js?v=1"></script>
+    <script src="goat-theme.js?v=1"></script>
     <style>
       * {
         margin: 0;
@@ -1952,6 +1953,13 @@
                     onClick={() => (window.location.href = "jugadores.html")}
                   >
                     👥 Plantel
+                  </button>
+                  <button
+                    className="tab admin-tab"
+                    style={{ background: "#b45309" }}
+                    onClick={() => (window.location.href = "apariencia.html")}
+                  >
+                    🎨 Edición
                   </button>
                 </>
               )}

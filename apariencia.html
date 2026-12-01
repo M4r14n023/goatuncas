@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GOAT - Edición y Apariencia</title>
+
+    <link rel="apple-touch-icon" href="GOAT.jpeg">
+    <link rel="icon" type="image/jpeg" href="GOAT.jpeg">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <script src="goat-core.js?v=1"></script>
+    <script src="goat-theme.js?v=1"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            padding: 16px;
+            color: #1e293b;
+        }
+        .app-container {
+            max-width: 1100px;
+            margin: 0 auto;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            overflow: hidden;
+        }
+        .header {
+            padding: 22px 28px;
+            border-bottom: 3px solid #d4af37;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .header-left { display: flex; align-items: center; gap: 15px; }
+        .header-left img {
+            width: 60px; height: 60px; border-radius: 50%;
+            border: 2px solid #d4af37; object-fit: cover;
+        }
+        .header p { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+        .content { padding: 24px 28px; }
+
+        .btn {
+            padding: 10px 16px; border: none; border-radius: 8px;
+            font-size: 13px; font-weight: 700; cursor: pointer;
+            text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+            transition: 0.2s;
+        }
+        .btn:hover { filter: brightness(1.08); }
+        .btn-green { background: #10b981; color: white; }
+        .btn-gray { background: #e2e8f0; color: #334155; }
+        .btn-navy { background: #2563eb; color: white; }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .card h2 {
+            font-size: 16px;
+            color: #0f172a;
+            margin-bottom: 14px;
+            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+        .form-row-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        .form-group label {
+            display: block; font-size: 11px; font-weight: 700;
+            text-transform: uppercase; color: #64748b; margin-bottom: 4px;
+        }
+        .form-group input {
+            width: 100%; padding: 10px; border: 1px solid #cbd5e1;
+            border-radius: 8px; font-size: 14px;
+        }
+
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 10px;
+        }
+        .preset-btn {
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px;
+            background: #f8fafc;
+            cursor: pointer;
+            text-align: left;
+            transition: 0.2s;
+        }
+        .preset-btn.active {
+            border-color: #10b981;
+            background: #ecfdf5;
+        }
+        .swatches-mini {
+            display: flex; gap: 4px; margin-bottom: 6px;
+        }
+        .swatches-mini span {
+            width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2);
+        }
+
+        .slot-picker {
+            margin-bottom: 14px;
+            padding-bottom: 12px;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+        .slot-picker:last-child { border-bottom: none; margin-bottom: 0; }
+        .slot-title {
+            font-size: 12px; font-weight: 700; color: #334155;
+            margin-bottom: 8px; display: flex; justify-content: space-between;
+        }
+        .palette-rows {
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .gamma-row {
+            display: flex; align-items: center; gap: 6px;
+        }
+        .gamma-label {
+            width: 125px; font-size: 11px; font-weight: 600; color: #64748b;
+        }
+        .color-dot {
+            width: 24px; height: 24px; border-radius: 6px;
+            border: 2px solid rgba(0,0,0,0.15); cursor: pointer;
+            transition: transform 0.15s;
+        }
+        .color-dot:hover { transform: scale(1.15); }
+        .color-dot.selected {
+            outline: 2px solid #0f172a;
+            outline-offset: 2px;
+            transform: scale(1.15);
+        }
+
+        .preview-box {
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+            position: sticky;
+            top: 16px;
+        }
+        .preview-card {
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+        }
+
+        @media (max-width: 850px) {
+            .grid-2, .form-row-3 { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const database = firebase.database();
+
+        const SLOTS_COLOR = [
+            { key: "headerStart", label: "Encabezado (Inicio)" },
+            { key: "headerEnd", label: "Encabezado (Fin)" },
+            { key: "bgStart", label: "Fondo Pantalla (Inicio)" },
+            { key: "bgEnd", label: "Fondo Pantalla (Fin)" },
+            { key: "accent", label: "Acento / Títulos / Bordes" },
+            { key: "primary", label: "Color Primario / Tablas" },
+            { key: "accentText", label: "Texto sobre Botón Acento" }
+        ];
+
+        function AparienciaApp() {
+            const [userRole] = useState(localStorage.getItem("goat_user_role") || "jugador");
+            const [config, setConfig] = useState({ ...GOAT_TEMA_ACTUAL });
+            const [guardadoOk, setGuardadoOk] = useState(false);
+
+            useEffect(() => {
+                const ref = database.ref("goat_apariencia");
+                ref.once("value", (snap) => {
+                    if (snap.val()) setConfig({ ...TEMA_POR_DEFECTO, ...snap.val() });
+                });
+            }, []);
+
+            const aplicarPreset = (preset) => {
+                const actualizado = {
+                    ...config,
+                    presetId: preset.id,
+                    bgStart: preset.bgStart,
+                    bgEnd: preset.bgEnd,
+                    headerStart: preset.headerStart,
+                    headerEnd: preset.headerEnd,
+                    primary: preset.primary,
+                    accent: preset.accent,
+                    accentText: preset.accentText,
+                    surface: preset.surface
+                };
+                setConfig(actualizado);
+            };
+
+            const cambiarColorSlot = (slotKey, hex) => {
+                setConfig({ ...config, presetId: "personalizado", [slotKey]: hex });
+            };
+
+            const publicarParaTodos = () => {
+                aplicarTemaVisual(config);
+                localStorage.setItem("goat_apariencia_data", JSON.stringify(config));
+                database.ref("goat_apariencia").set(config).then(() => {
+                    setGuardadoOk(true);
+                    setTimeout(() => setGuardadoOk(false), 3000);
+                });
+            };
+
+            if (userRole !== "admin") {
+                return (
+                    <div className="app-container" style={{maxWidth: "500px", marginTop: "60px", padding: "35px", textAlign: "center", background: "white"}}>
+                        <h2 style={{color: "#dc2626", marginBottom: "12px"}}>🔒 Acceso Restringido</h2>
+                        <p style={{color: "#475569", marginBottom: "24px"}}>Solo el Administrador puede modificar la edición y colores.</p>
+                        <a href="index.html" className="btn btn-navy">⬅ Volver al Inicio</a>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="app-container">
+                    <div className="header">
+                        <div className="header-left">
+                            <img src="GOAT.jpeg" alt="GOAT Logo" />
+                            <div>
+                                <h1>Edición y Paleta Visual</h1>
+                                <p>Personalización global en tiempo real para todos los usuarios</p>
+                            </div>
+                        </div>
+                        <div style={{display: "flex", gap: "10px", flexWrap: "wrap"}}>
+                            <button className="btn btn-green" onClick={publicarParaTodos}>
+                                💾 Publicar Cambios para Todos
+                            </button>
+                            <a href="index.html" className="btn btn-gray">⬅ Volver</a>
+                        </div>
+                    </div>
+
+                    <div className="content">
+                        {guardadoOk && (
+                            <div style={{background: "#d1fae5", border: "2px solid #10b981", color: "#065f46", padding: "12px 16px", borderRadius: "10px", fontWeight: "700", marginBottom: "18px"}}>
+                                ✅ ¡Edición y paleta publicadas! Todos los usuarios verán los nuevos colores y etiquetas automáticamente.
+                            </div>
+                        )}
+
+                        <div className="grid-2">
+                            <div>
+                                {/* ETIQUETAS DINÁMICAS */}
+                                <div className="card">
+                                    <h2>🏷️ Etiquetas Dinámicas de Edición</h2>
+                                    <div className="form-row-3">
+                                        <div className="form-group">
+                                            <label>Código Corto</label>
+                                            <input
+                                                type="text"
+                                                placeholder="Ej: V3, V4"
+                                                value={config.versionTag}
+                                                onChange={e => setConfig({ ...config, versionTag: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Nombre Edición</label>
+                                            <input
+                                                type="text"
+                                                placeholder="Ej: Edición 3, Edición 4"
+                                                value={config.edicionNombre}
+                                                onChange={e => setConfig({ ...config, edicionNombre: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label>Subtítulo Torneo</label>
+                                            <input
+                                                type="text"
+                                                placeholder="Interclubes UNCAS"
+                                                value={config.subtitulo}
+                                                onChange={e => setConfig({ ...config, subtitulo: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* PRESETS */}
+                                <div className="card">
+                                    <h2>🎨 Combinaciones Rápidas (GOAT & Roland Garros)</h2>
+                                    <div className="preset-grid">
+                                        {PRESETS_EDICION.map(p => (
+                                            <button
+                                                key={p.id}
+                                                type="button"
+                                                className={`preset-btn ${config.presetId === p.id ? "active" : ""}`}
+                                                onClick={() => aplicarPreset(p)}
+                                            >
+                                                <div className="swatches-mini">
+                                                    <span style={{background: p.headerStart}}></span>
+                                                    <span style={{background: p.bgEnd}}></span>
+                                                    <span style={{background: p.primary}}></span>
+                                                    <span style={{background: p.accent}}></span>
+                                                </div>
+                                                <div style={{fontSize: "12px", fontWeight: "700", color: "#0f172a"}}>{p.nombre}</div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* MEZCLADOR DE 5 COLORES CON TODAS SUS GAMAS */}
+                                <div className="card">
+                                    <h2>🎛️ Mezclador de 5 Familias y Gamas</h2>
+                                    {SLOTS_COLOR.map(slot => (
+                                        <div key={slot.key} className="slot-picker">
+                                            <div className="slot-title">
+                                                <span>{slot.label}</span>
+                                                <span style={{fontFamily: "monospace", color: "#64748b"}}>{config[slot.key]}</span>
+                                            </div>
+                                            <div className="palette-rows">
+                                                {Object.entries(PALETA_GOAT_RG).map(([famKey, fam]) => (
+                                                    <div key={famKey} className="gamma-row">
+                                                        <span className="gamma-label">{fam.nombre}</span>
+                                                        {fam.gama.map(hex => (
+                                                            <div
+                                                                key={hex}
+                                                                className={`color-dot ${config[slot.key]?.toLowerCase() === hex.toLowerCase() ? "selected" : ""}`}
+                                                                style={{background: hex}}
+                                                                title={`${fam.nombre} (${hex})`}
+                                                                onClick={() => cambiarColorSlot(slot.key, hex)}
+                                                            />
+                                                        ))}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* VISTA PREVIA EN VIVO */}
+                            <div
+                                className="preview-box"
+                                style={{background: `linear-gradient(135deg, ${config.bgStart} 0%, ${config.bgEnd} 100%)`}}
+                            >
+                                <div style={{color: "white", fontSize: "11px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "10px"}}>
+                                    👁️ Vista Previa en Vivo
+                                </div>
+                                <div className="preview-card" style={{background: config.surface}}>
+                                    <div
+                                        style={{
+                                            background: `linear-gradient(135deg, ${config.headerStart} 0%, ${config.headerEnd} 100%)`,
+                                            padding: "16px",
+                                            borderBottom: `3px solid ${config.accent}`,
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: "12px"
+                                        }}
+                                    >
+                                        <img src="GOAT.jpeg" alt="Logo" style={{width: "52px", height: "52px", borderRadius: "50%", border: `2px solid ${config.accent}`, objectFit: "cover"}} />
+                                        <div>
+                                            <div style={{color: config.accent, fontWeight: "800", fontSize: "17px"}}>
+                                                {config.subtitulo} • GOAT {config.versionTag}
+                                            </div>
+                                            <div style={{color: "#cbd5e1", fontSize: "12px"}}>
+                                                {config.edicionNombre} • Seguimiento Oficial
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div style={{padding: "18px"}}>
+                                        <div style={{fontWeight: "800", color: config.primary, fontSize: "15px", marginBottom: "8px"}}>
+                                            Fecha 1 - Tabla General ({config.edicionNombre})
+                                        </div>
+                                        <p style={{fontSize: "13px", color: "#475569", marginBottom: "14px"}}>
+                                            Así verán los jugadores y capitanes los encabezados, botones y etiquetas en sus celulares.
+                                        </p>
+                                        <div style={{display: "flex", gap: "10px", flexWrap: "wrap"}}>
+                                            <span style={{background: config.accent, color: config.accentText, padding: "8px 14px", borderRadius: "8px", fontWeight: "700", fontSize: "12px"}}>
+                                                Botón Acento ({config.versionTag})
+                                            </span>
+                                            <span style={{background: config.primary, color: "white", padding: "8px 14px", borderRadius: "8px", fontWeight: "700", fontSize: "12px"}}>
+                                                Cabecera Tabla
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<AparienciaApp />, document.getElementById("root"));
+    </script>
+</body>
+</html>
