@@ -170,7 +170,6 @@ function actualizarEtiquetasEdicionDOM() {
     document.querySelectorAll("[data-goat-edicion]").forEach(el => { el.textContent = edNombre; });
     document.querySelectorAll("[data-goat-subtitulo]").forEach(el => { el.textContent = sub; });
 
-    // Reemplaza automáticamente etiquetas textuales de edición en encabezados y títulos
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
     let node;
     while ((node = walker.nextNode())) {
@@ -185,7 +184,6 @@ function actualizarEtiquetasEdicionDOM() {
     }
 }
 
-// 1. Hidratación inmediata desde caché local (evita parpadeos al abrir)
 try {
     const temaCache = JSON.parse(localStorage.getItem("goat_apariencia_data"));
     if (temaCache) aplicarTemaVisual(temaCache);
@@ -194,7 +192,6 @@ try {
     aplicarTemaVisual(TEMA_POR_DEFECTO);
 }
 
-// 2. Reaplicar etiquetas cuando React termina de renderizar
 if (typeof window !== "undefined") {
     window.addEventListener("DOMContentLoaded", () => {
         setTimeout(actualizarEtiquetasEdicionDOM, 250);
@@ -202,7 +199,6 @@ if (typeof window !== "undefined") {
     });
 }
 
-// 3. Sincronización en vivo con Firebase para todos los usuarios
 if (typeof firebase !== "undefined") {
     firebase.database().ref("goat_apariencia").on("value", (snap) => {
         const val = snap.val();
@@ -210,6 +206,11 @@ if (typeof firebase !== "undefined") {
             aplicarTemaVisual(val);
             try {
                 localStorage.setItem("goat_apariencia_data", JSON.stringify(val));
+            } catch (e) {}
+        } else {
+            aplicarTemaVisual(TEMA_POR_DEFECTO);
+            try {
+                localStorage.removeItem("goat_apariencia_data");
             } catch (e) {}
         }
     });
