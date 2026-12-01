@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1e3c72">
+    <title>GOAT - Gestión de Plantel</title>
+
+    <link rel="apple-touch-icon" href="GOAT.jpeg">
+    <link rel="icon" type="image/jpeg" href="GOAT.jpeg">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <script src="goat-core.js?v=1"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e3c72 100%);
+            min-height: 100vh;
+            padding: 16px;
+            color: #1e293b;
+        }
+        .app-container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: #f8fafc;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #111827 0%, #1e3c72 100%);
+            color: white;
+            padding: 22px 28px;
+            border-bottom: 3px solid #d4af37;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .header-left { display: flex; align-items: center; gap: 15px; }
+        .header-left img {
+            width: 60px; height: 60px; border-radius: 50%;
+            border: 2px solid #d4af37; object-fit: cover;
+        }
+        .header h1 { font-size: 22px; color: #d4af37; }
+        .header p { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+        .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+        .btn {
+            padding: 10px 16px; border: none; border-radius: 8px;
+            font-size: 13px; font-weight: 700; cursor: pointer;
+            text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+            transition: 0.2s;
+        }
+        .btn:hover { filter: brightness(1.08); }
+        .btn-gold { background: #d4af37; color: #111827; }
+        .btn-navy { background: #2563eb; color: white; }
+        .btn-green { background: #10b981; color: white; }
+        .btn-red { background: #ef4444; color: white; }
+        .btn-gray { background: #e2e8f0; color: #334155; }
+        .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+        .content { padding: 24px 28px; }
+
+        .add-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            border: 2px solid #d4af37;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .add-card h2 {
+            font-size: 16px; color: #1e3c72; margin-bottom: 14px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 2fr 1.5fr auto auto;
+            gap: 12px;
+            align-items: end;
+        }
+        .form-group label {
+            display: block; font-size: 11px; font-weight: 700;
+            text-transform: uppercase; color: #64748b; margin-bottom: 4px;
+        }
+        .form-group input, .form-group select {
+            width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+            border-radius: 8px; font-size: 14px; background: #f8fafc;
+        }
+        .cap-check {
+            display: flex; align-items: center; gap: 8px;
+            background: #fef3c7; border: 1px solid #fde68a;
+            padding: 10px 14px; border-radius: 8px;
+            font-size: 13px; font-weight: 700; color: #92400e; cursor: pointer;
+        }
+
+        .toolbar {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+        }
+        .search-input {
+            padding: 9px 14px; border: 1px solid #cbd5e1; border-radius: 8px;
+            font-size: 14px; min-width: 240px; background: white;
+        }
+
+        .cat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+            gap: 18px;
+        }
+        .cat-card {
+            background: white;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+        .cat-header {
+            background: #1e3c72;
+            color: white;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+        .cat-count {
+            background: rgba(212, 175, 55, 0.25);
+            color: #fde047;
+            padding: 2px 8px;
+            border-radius: 99px;
+            font-size: 12px;
+        }
+        .player-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .player-item:last-child { border-bottom: none; }
+        .player-item:hover { background: #f8fafc; }
+        .cap-badge {
+            background: #f59e0b; color: white; padding: 2px 6px;
+            border-radius: 4px; font-size: 10px; font-weight: 800; margin-left: 6px;
+        }
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.75); z-index: 9999;
+            display: flex; justify-content: center; align-items: center; padding: 16px;
+        }
+        .modal-box {
+            background: white; border-radius: 14px; padding: 24px;
+            width: 100%; max-width: 440px; border-top: 4px solid #d4af37;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        .modal-title { font-size: 18px; font-weight: 800; color: #1e3c72; margin-bottom: 12px; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+        @media (max-width: 768px) {
+            .form-row { grid-template-columns: 1fr; }
+            .content { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const database = firebase.database();
+
+        const CATEGORIAS_INFO = [
+            { key: "caballeros_2da", label: "Caballeros 2da" },
+            { key: "caballeros_3ra", label: "Caballeros 3ra" },
+            { key: "caballeros_4ta", label: "Caballeros 4ta" },
+            { key: "caballeros_5ta", label: "Caballeros 5ta" },
+            { key: "damas_a", label: "Damas A" },
+            { key: "damas_b", label: "Damas B" },
+            { key: "damas_c", label: "Damas C" }
+        ];
+
+        function GestorJugadoresApp() {
+            const [userRole] = useState(localStorage.getItem('goat_user_role') || 'jugador');
+            const [plantel, setPlantel] = useState(() => JSON.parse(JSON.stringify(JUGADORES_GOAT)));
+            const [busqueda, setBusqueda] = useState('');
+            const [filtroCat, setFiltroCat] = useState('todas');
+
+            // Formulario nuevo jugador
+            const [nuevoNombre, setNuevoNombre] = useState('');
+            const [nuevaCat, setNuevaCat] = useState('caballeros_3ra');
+            const [nuevoCapitan, setNuevoCapitan] = useState(false);
+
+            // Modales personalizados
+            const [alerta, setAlerta] = useState({ show: false, title: '', msg: '' });
+            const [confirmar, setConfirmar] = useState({ show: false, title: '', msg: '', onOk: null });
+            const [editModal, setEditModal] = useState({
+                show: false,
+                nombreOriginal: '',
+                catOriginal: '',
+                nombre: '',
+                categoria: '',
+                capitan: false,
+                migrarHistorial: true
+            });
+
+            useEffect(() => {
+                const ref = database.ref('goat_jugadores');
+                ref.on('value', (snap) => {
+                    const val = snap.val();
+                    if (val) {
+                        const normalizado = {};
+                        CATEGORIAS_INFO.forEach(c => {
+                            normalizado[c.key] = Array.isArray(val[c.key]) ? val[c.key] : [];
+                        });
+                        setPlantel(normalizado);
+                        aplicarPlantelEnMemoria(normalizado);
+                        localStorage.setItem('goat_jugadores_data', JSON.stringify(normalizado));
+                    }
+                });
+                return () => ref.off();
+            }, []);
+
+            const guardarPlantelEnNube = (nuevoPlantel, mensajeExito) => {
+                setPlantel(nuevoPlantel);
+                aplicarPlantelEnMemoria(nuevoPlantel);
+                localStorage.setItem('goat_jugadores_data', JSON.stringify(nuevoPlantel));
+                database.ref('goat_jugadores').set(nuevoPlantel)
+                    .then(() => {
+                        if (mensajeExito) setAlerta({ show: true, title: 'Guardado', msg: mensajeExito });
+                    })
+                    .catch(err => {
+                        setAlerta({ show: true, title: 'Error de conexión', msg: err.message });
+                    });
+            };
+
+            const existeNombre = (nombre, ignorarNombre = null) => {
+                const norm = nombre.trim().toLowerCase();
+                return Object.values(plantel).flat().some(j =>
+                    j.nombre.trim().toLowerCase() === norm &&
+                    (!ignorarNombre || j.nombre.trim().toLowerCase() !== ignorarNombre.trim().toLowerCase())
+                );
+            };
+
+            const handleAgregar = (e) => {
+                e.preventDefault();
+                const limpio = nuevoNombre.trim();
+                if (!limpio) {
+                    setAlerta({ show: true, title: 'Atención', msg: 'Ingresá el nombre del jugador.' });
+                    return;
+                }
+                if (existeNombre(limpio)) {
+                    setAlerta({ show: true, title: 'Jugador duplicado', msg: `Ya existe un jugador llamado "${limpio}" en el plantel.` });
+                    return;
+                }
+
+                const copia = JSON.parse(JSON.stringify(plantel));
+                const reg = { nombre: limpio, categoria: nuevaCat };
+                if (nuevoCapitan) reg.capitan = true;
+                copia[nuevaCat].push(reg);
+
+                guardarPlantelEnNube(copia, `${limpio} fue agregado al plantel.`);
+                setNuevoNombre('');
+                setNuevoCapitan(false);
+            };
+
+            const renombrarEnHistorial = async (viejoNombre, nuevoNombreFinal) => {
+                // Actualiza Fase Regular
+                const snapT = await database.ref('goat_torneo').once('value');
+                const tData = snapT.val();
+                if (tData?.fechas) {
+                    let cambioT = false;
+                    tData.fechas.forEach(f => {
+                        (f.partidos || []).forEach(p => {
+                            if (Array.isArray(p.jugadores) && p.jugadores.includes(viejoNombre)) {
+                                p.jugadores = p.jugadores.map(n => n === viejoNombre ? nuevoNombreFinal : n);
+                                cambioT = true;
+                            }
+                        });
+                    });
+                    if (cambioT) {
+                        await database.ref('goat_torneo/fechas').set(tData.fechas);
+                        localStorage.setItem('goat_torneo_data', JSON.stringify(tData));
+                    }
+                }
+
+                // Actualiza Play-Offs
+                const snapP = await database.ref('goat_playoff').once('value');
+                const pData = snapP.val();
+                if (pData) {
+                    let cambioP = false;
+                    Object.entries(pData).forEach(([cId, cruce]) => {
+                        if (cId === 'grillas_config' || !cruce) return;
+                        Object.values(cruce.partidos || {}).forEach(part => {
+                            if (Array.isArray(part.jugadores) && part.jugadores.includes(viejoNombre)) {
+                                part.jugadores = part.jugadores.map(n => n === viejoNombre ? nuevoNombreFinal : n);
+                                cambioP = true;
+                            }
+                        });
+                        if (Array.isArray(cruce.jugadoresHabilitados)) {
+                            cruce.jugadoresHabilitados.forEach(jh => {
+                                if (jh.jugador === viejoNombre) {
+                                    jh.jugador = nuevoNombreFinal;
+                                    cambioP = true;
+                                }
+                            });
+                        }
+                    });
+                    if (cambioP) {
+                        await database.ref('goat_playoff').set(pData);
+                        localStorage.setItem('goat_playoff_data', JSON.stringify(pData));
+                    }
+                }
+            };
+
+            const handleGuardarEdicion = async () => {
+                const limpio = editModal.nombre.trim();
+                if (!limpio) {
+                    setAlerta({ show: true, title: 'Atención', msg: 'El nombre no puede quedar vacío.' });
+                    return;
+                }
+                if (existeNombre(limpio, editModal.nombreOriginal)) {
+                    setAlerta({ show: true, title: 'Nombre repetido', msg: `Ya existe otro jugador llamado "${limpio}".` });
+                    return;
+                }
+
+                const copia = JSON.parse(JSON.stringify(plantel));
+                // Quitar de la categoría original
+                copia[editModal.catOriginal] = copia[editModal.catOriginal].filter(
+                    j => j.nombre !== editModal.nombreOriginal
+                );
+
+                // Agregar en la categoría destino
+                const actualizado = { nombre: limpio, categoria: editModal.categoria };
+                if (editModal.capitan) actualizado.capitan = true;
+                copia[editModal.categoria].push(actualizado);
+
+                const cambioNombre = limpio !== editModal.nombreOriginal;
+                setEditModal({ ...editModal, show: false });
+
+                if (cambioNombre && editModal.migrarHistorial) {
+                    await renombrarEnHistorial(editModal.nombreOriginal, limpio);
+                }
+
+                guardarPlantelEnNube(
+                    copia,
+                    cambioNombre && editModal.migrarHistorial
+                        ? `Se actualizó a ${limpio} en el plantel y en sus partidos históricos.`
+                        : `Datos de ${limpio} actualizados.`
+                );
+            };
+
+            const handleEliminar = (catKey, nombre) => {
+                setConfirmar({
+                    show: true,
+                    title: 'Eliminar Jugador',
+                    msg: `¿Seguro que querés quitar a ${nombre} del plantel activo? (Sus partidos ya jugados no se borrarán de las estadísticas).`,
+                    onOk: () => {
+                        const copia = JSON.parse(JSON.stringify(plantel));
+                        copia[catKey] = copia[catKey].filter(j => j.nombre !== nombre);
+                        guardarPlantelEnNube(copia, `${nombre} fue eliminado del plantel.`);
+                    }
+                });
+            };
+
+            const handleRestaurarBase = () => {
+                setConfirmar({
+                    show: true,
+                    title: 'Restaurar Plantel Inicial',
+                    msg: '¿Querés volver a cargar la lista original de jugadores definida en el código base? Esto sobrescribirá los cambios actuales en la nube.',
+                    onOk: () => {
+                        const base = JSON.parse(JSON.stringify(JUGADORES_GOAT_BASE));
+                        guardarPlantelEnNube(base, 'Plantel base restaurado en la nube.');
+                    }
+                });
+            };
+
+            if (userRole !== 'admin') {
+                return (
+                    <div className="app-container" style={{maxWidth: '500px', marginTop: '60px', padding: '35px', textAlign: 'center'}}>
+                        <h2 style={{color: '#dc2626', marginBottom: '12px'}}>🔒 Acceso Restringido</h2>
+                        <p style={{color: '#475569', marginBottom: '24px'}}>
+                            La administración del plantel está habilitada únicamente para el perfil Administrador.
+                        </p>
+                        <a href="index.html" className="btn btn-navy">⬅ Volver al Inicio</a>
+                    </div>
+                );
+            }
+
+            const totalJugadores = Object.values(plantel).flat().length;
+
+            return (
+                <div className="app-container">
+                    {/* MODALES */}
+                    {alerta.show && (
+                        <div className="modal-overlay" onClick={() => setAlerta({ show: false, title: '', msg: '' })}>
+                            <div className="modal-box" onClick={e => e.stopPropagation()}>
+                                <div className="modal-title">{alerta.title}</div>
+                                <p style={{color: '#334155', fontSize: '14px', lineHeight: '1.5'}}>{alerta.msg}</p>
+                                <div className="modal-actions">
+                                    <button className="btn btn-gold" onClick={() => setAlerta({ show: false, title: '', msg: '' })}>Aceptar</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {confirmar.show && (
+                        <div className="modal-overlay" onClick={() => setConfirmar({ show: false, title: '', msg: '', onOk: null })}>
+                            <div className="modal-box" onClick={e => e.stopPropagation()}>
+                                <div className="modal-title">{confirmar.title}</div>
+                                <p style={{color: '#334155', fontSize: '14px', lineHeight: '1.5'}}>{confirmar.msg}</p>
+                                <div className="modal-actions">
+                                    <button className="btn btn-gray" onClick={() => setConfirmar({ show: false, title: '', msg: '', onOk: null })}>Cancelar</button>
+                                    <button className="btn btn-red" onClick={() => {
+                                        const fn = confirmar.onOk;
+                                        setConfirmar({ show: false, title: '', msg: '', onOk: null });
+                                        if (fn) fn();
+                                    }}>Confirmar</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {editModal.show && (
+                        <div className="modal-overlay" onClick={() => setEditModal({ ...editModal, show: false })}>
+                            <div className="modal-box" onClick={e => e.stopPropagation()}>
+                                <div className="modal-title">✏️ Editar Jugador</div>
+                                <div className="form-group" style={{marginBottom: '12px'}}>
+                                    <label>Nombre</label>
+                                    <input
+                                        type="text"
+                                        value={editModal.nombre}
+                                        onChange={e => setEditModal({ ...editModal, nombre: e.target.value })}
+                                    />
+                                </div>
+                                <div className="form-group" style={{marginBottom: '12px'}}>
+                                    <label>Categoría</label>
+                                    <select
+                                        value={editModal.categoria}
+                                        onChange={e => setEditModal({ ...editModal, categoria: e.target.value })}
+                                    >
+                                        {CATEGORIAS_INFO.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+                                    </select>
+                                </div>
+                                <label className="cap-check" style={{marginBottom: '12px'}}>
+                                    <input
+                                        type="checkbox"
+                                        checked={editModal.capitan}
+                                        onChange={e => setEditModal({ ...editModal, capitan: e.target.checked })}
+                                    />
+                                    Capitán del Equipo (C)
+                                </label>
+
+                                {editModal.nombre.trim() !== editModal.nombreOriginal && (
+                                    <label style={{display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#1e3c72', background: '#dbeafe', padding: '10px', borderRadius: '8px', fontWeight: '600'}}>
+                                        <input
+                                            type="checkbox"
+                                            checked={editModal.migrarHistorial}
+                                            onChange={e => setEditModal({ ...editModal, migrarHistorial: e.target.checked })}
+                                        />
+                                        Actualizar también el nombre en partidos ya cargados
+                                    </label>
+                                )}
+
+                                <div className="modal-actions">
+                                    <button className="btn btn-gray" onClick={() => setEditModal({ ...editModal, show: false })}>Cancelar</button>
+                                    <button className="btn btn-green" onClick={handleGuardarEdicion}>💾 Guardar Cambios</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* HEADER */}
+                    <div className="header">
+                        <div className="header-left">
+                            <img src="GOAT.jpeg" alt="GOAT Logo" />
+                            <div>
+                                <h1>Gestión de Plantel GOAT</h1>
+                                <p>Altas, Bajas y Cambios de Categoría • {totalJugadores} jugadores activos</p>
+                            </div>
+                        </div>
+                        <div className="header-actions">
+                            <button className="btn btn-gray" onClick={handleRestaurarBase}>🔄 Restaurar Base</button>
+                            <a href="playoff.html" className="btn btn-gold">🏆 Play-Offs</a>
+                            <a href="index.html" className="btn btn-navy">⬅ Fase Regular</a>
+                        </div>
+                    </div>
+
+                    <div className="content">
+                        {/* FORMULARIO DE ALTA */}
+                        <form className="add-card" onSubmit={handleAgregar}>
+                            <h2>➕ Agregar Nuevo Jugador</h2>
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label>Nombre / Apodo</label>
+                                    <input
+                                        type="text"
+                                        placeholder="Ej: Lucas, Sofia..."
+                                        value={nuevoNombre}
+                                        onChange={e => setNuevoNombre(e.target.value)}
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label>Categoría</label>
+                                    <select value={nuevaCat} onChange={e => setNuevaCat(e.target.value)}>
+                                        {CATEGORIAS_INFO.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+                                    </select>
+                                </div>
+                                <label className="cap-check">
+                                    <input
+                                        type="checkbox"
+                                        checked={nuevoCapitan}
+                                        onChange={e => setNuevoCapitan(e.target.checked)}
+                                    />
+                                    Capitán (C)
+                                </label>
+                                <button type="submit" className="btn btn-green" style={{height: '40px'}}>
+                                    Agregar
+                                </button>
+                            </div>
+                        </form>
+
+                        {/* BUSCADOR Y FILTRO */}
+                        <div className="toolbar">
+                            <input
+                                type="text"
+                                className="search-input"
+                                placeholder="🔍 Buscar jugador por nombre..."
+                                value={busqueda}
+                                onChange={e => setBusqueda(e.target.value)}
+                            />
+                            <select
+                                value={filtroCat}
+                                onChange={e => setFiltroCat(e.target.value)}
+                                style={{padding: '9px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', background: 'white'}}
+                            >
+                                <option value="todas">Todas las categorías ({totalJugadores})</option>
+                                {CATEGORIAS_INFO.map(c => (
+                                    <option key={c.key} value={c.key}>{c.label} ({(plantel[c.key] || []).length})</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* TARJETAS POR CATEGORÍA */}
+                        <div className="cat-grid">
+                            {CATEGORIAS_INFO
+                                .filter(c => filtroCat === 'todas' || filtroCat === c.key)
+                                .map(cat => {
+                                    const lista = (plantel[cat.key] || []).filter(j =>
+                                        j.nombre.toLowerCase().includes(busqueda.trim().toLowerCase())
+                                    );
+                                    return (
+                                        <div key={cat.key} className="cat-card">
+                                            <div className="cat-header">
+                                                <span>{cat.label}</span>
+                                                <span className="cat-count">{lista.length} jug.</span>
+                                            </div>
+                                            <div>
+                                                {lista.length === 0 ? (
+                                                    <div style={{padding: '16px', textAlign: 'center', color: '#94a3b8', fontSize: '13px'}}>
+                                                        Sin jugadores en esta vista
+                                                    </div>
+                                                ) : (
+                                                    lista.map(j => (
+                                                        <div key={j.nombre} className="player-item">
+                                                            <div style={{fontWeight: '700', fontSize: '14px', color: '#0f172a'}}>
+                                                                {j.nombre}
+                                                                {j.capitan && <span className="cap-badge">C</span>}
+                                                            </div>
+                                                            <div style={{display: 'flex', gap: '6px'}}>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-gray btn-sm"
+                                                                    onClick={() => setEditModal({
+                                                                        show: true,
+                                                                        nombreOriginal: j.nombre,
+                                                                        catOriginal: cat.key,
+                                                                        nombre: j.nombre,
+                                                                        categoria: cat.key,
+                                                                        capitan: Boolean(j.capitan),
+                                                                        migrarHistorial: true
+                                                                    })}
+                                                                >
+                                                                    ✏️
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-red btn-sm"
+                                                                    onClick={() => handleEliminar(cat.key, j.nombre)}
+                                                                >
+                                                                    🗑️
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<GestorJugadoresApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>

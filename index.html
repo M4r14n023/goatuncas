@@ -15,7 +15,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="GOAT.jpeg" />
     <link rel="apple-touch-icon" sizes="167x167" href="GOAT.jpeg" />
     <link rel="manifest" href="manifest.json" />
-    <title>GOAT - Interclubes UNCAS V3</title>
+    <title>GOAT - Interclubes UNCAS</title>
     <link rel="icon" type="image/jpeg" href="GOAT.jpeg" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -1939,12 +1939,21 @@
               </button>
 
               {userRole === "admin" && (
-                <button
-                  className={`tab admin-tab ${activeTab === "admin" ? "active" : ""}`}
-                  onClick={() => setActiveTab("admin")}
-                >
-                  ⚙️ Admin
-                </button>
+                <>
+                  <button
+                    className={`tab admin-tab ${activeTab === "admin" ? "active" : ""}`}
+                    onClick={() => setActiveTab("admin")}
+                  >
+                    ⚙️ Admin
+                  </button>
+                  <button
+                    className="tab admin-tab"
+                    style={{ background: "#059669" }}
+                    onClick={() => (window.location.href = "jugadores.html")}
+                  >
+                    👥 Plantel
+                  </button>
+                </>
               )}
             </div>
 

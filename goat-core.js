@@ -1,4 +1,4 @@
-// goat-core.js - Configuración, Plantel y Motor de Estadísticas Unificado (V3)
+// goat-core.js - Configuración, Plantel Dinámico y Motor de Estadísticas Unificado
 
 const GOAT_FIREBASE_CONFIG = {
     apiKey: "AIzaSy" + "CF7n8W4aKKEeK7T_mUhO5MJLuTeP-YQT8",
@@ -56,7 +56,7 @@ const PARTIDOS = [
     { id: 17, tipo: "Dobles Caballeros 4ta/5ta", categorias: ["caballeros_4ta", "caballeros_5ta"], numJugadores: 2, grupo: "dobles_combinados" }
 ];
 
-const JUGADORES_GOAT = {
+const JUGADORES_GOAT_BASE = {
     caballeros_2da: [
         { nombre: "Maxi", categoria: "caballeros_2da" },
         { nombre: "Hernan", categoria: "caballeros_2da" },
@@ -84,7 +84,7 @@ const JUGADORES_GOAT = {
     ],
     damas_a: [
         { nombre: "Caro Demaría", categoria: "damas_a" },
-        { nombre: "Kari", categoria: "damas_a" },
+        { nombre: "Kari", categoria: "damas_a" }
     ],
     damas_b: [
         { nombre: "Mariana", categoria: "damas_b" },
@@ -98,6 +98,47 @@ const JUGADORES_GOAT = {
         { nombre: "Caro Sorbi", categoria: "damas_c" }
     ]
 };
+
+const CATEGORIAS_GOAT_KEYS = [
+    "caballeros_2da",
+    "caballeros_3ra",
+    "caballeros_4ta",
+    "caballeros_5ta",
+    "damas_a",
+    "damas_b",
+    "damas_c"
+];
+
+const JUGADORES_GOAT = JSON.parse(JSON.stringify(JUGADORES_GOAT_BASE));
+
+function aplicarPlantelEnMemoria(nuevoPlantel) {
+    if (!nuevoPlantel || typeof nuevoPlantel !== 'object') return;
+    CATEGORIAS_GOAT_KEYS.forEach(cat => {
+        JUGADORES_GOAT[cat] = Array.isArray(nuevoPlantel[cat]) ? nuevoPlantel[cat] : [];
+    });
+}
+
+// 1. Carga inmediata desde caché local antes de renderizar cualquier vista
+try {
+    const plantelGuardado = JSON.parse(localStorage.getItem('goat_jugadores_data'));
+    if (plantelGuardado) aplicarPlantelEnMemoria(plantelGuardado);
+} catch (e) {}
+
+// 2. Sincronización en tiempo real con Firebase
+if (typeof firebase !== 'undefined') {
+    firebase.database().ref('goat_jugadores').on('value', (snap) => {
+        const val = snap.val();
+        if (val) {
+            aplicarPlantelEnMemoria(val);
+            try {
+                localStorage.setItem('goat_jugadores_data', JSON.stringify(JUGADORES_GOAT));
+            } catch (e) {}
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('goat-jugadores-actualizados', { detail: JUGADORES_GOAT }));
+            }
+        }
+    });
+}
 
 const GRILLAS_AUTOMATICAS = {
     grilla_22_ago: [

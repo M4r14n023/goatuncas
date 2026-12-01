@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1e3c72">
-    <title>GOAT - Centro de Estadísticas V3</title>
+    <title>GOAT - Centro de Estadísticas</title>
 
     <link rel="apple-touch-icon" href="GOAT.jpeg">
     <link rel="icon" type="image/jpeg" href="GOAT.jpeg">
@@ -173,13 +173,6 @@
         }
         .clutch-box {
             background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px;
-        }
-
-        /* Área oculta/visible para exportación PDF limpia */
-        .pdf-preview-banner {
-            background: #fefce8; border: 1px solid #fde047; color: #854d0e;
-            padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-bottom: 16px;
-            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
         }
 
         @media (max-width: 820px) {
@@ -538,11 +531,9 @@
                 a.click();
             };
 
-            // 6. Exportar Reporte PDF Oficial (reemplaza reporte-final.html)
+            // 6. Exportar Reporte PDF Contextual (imprime la pestaña y filtros actuales)
             const exportarReportePDF = async () => {
                 setGenerandoPDF(true);
-                const prevTab = tab;
-                setTab('resumen');
 
                 setTimeout(async () => {
                     try {
@@ -550,22 +541,61 @@
                         const canvas = await html2canvas(elemento, { scale: 2, backgroundColor: '#f8fafc' });
                         const imgData = canvas.toDataURL('image/png');
                         const pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
+
+                        const faseTxt = filtroFase === 'todas' ? 'Todas las fases' : filtroFase === 'regular' ? 'Fase Regular' : 'Play-Offs';
+                        const rivalTxt = filtroRival === 'todos' ? 'Todos los rivales' : `vs ${filtroRival}`;
+                        const woTxt = incluirWO ? 'Con WO' : 'Sin WO';
+                        const vistaTxt = tab === 'resumen'
+                            ? 'Resumen & Clutch'
+                            : tab === 'jugador'
+                                ? `Jugador: ${jugadorActivo || 'Sin seleccionar'}`
+                                : tab === 'rankings'
+                                    ? 'Rankings Top 10'
+                                    : `Tabla Plantel (${filtroCatTabla === 'todas' ? 'Todas' : CATEGORIAS_LABEL[filtroCatTabla]})`;
+
+                        const dibujarEncabezado = () => {
+                            pdf.setFillColor(30, 60, 114);
+                            pdf.rect(0, 0, 210, 24, 'F');
+                            pdf.setTextColor(212, 175, 55);
+                            pdf.setFontSize(14);
+                            pdf.text('EQUIPO GOAT - REPORTE DE ESTADÍSTICAS', 105, 11, { align: 'center' });
+                            pdf.setTextColor(255, 255, 255);
+                            pdf.setFontSize(9);
+                            pdf.text(`${vistaTxt}  |  ${faseTxt}  |  ${rivalTxt}  |  ${woTxt}`, 105, 19, { align: 'center' });
+                        };
+
+                        dibujarEncabezado();
+
                         const pdfW = 190;
                         const pdfH = (canvas.height * pdfW) / canvas.width;
+                        const startY = 28;
+                        const pageHeight = 287; // margen inferior de 10mm en A4 (297mm)
+                        const usableHeight = pageHeight - startY;
 
-                        pdf.setFillColor(30, 60, 114);
-                        pdf.rect(0, 0, 210, 22, 'F');
-                        pdf.setTextColor(212, 175, 55);
-                        pdf.setFontSize(15);
-                        pdf.text('EQUIPO GOAT - REPORTE OFICIAL DE RENDIMIENTO 2026', 105, 14, { align: 'center' });
+                        let heightLeft = pdfH;
+                        let position = startY;
 
-                        pdf.addImage(imgData, 'PNG', 10, 28, pdfW, Math.min(pdfH, 255));
-                        pdf.save(`GOAT_Reporte_${filtroFase}_2026.pdf`);
+                        pdf.addImage(imgData, 'PNG', 10, position, pdfW, pdfH);
+                        heightLeft -= usableHeight;
+
+                        while (heightLeft > 0) {
+                            position = startY - (pdfH - heightLeft);
+                            pdf.addPage();
+                            pdf.addImage(imgData, 'PNG', 10, position, pdfW, pdfH);
+                            // Tapa superior para mantener limpio el encabezado en páginas siguientes
+                            pdf.setFillColor(255, 255, 255);
+                            pdf.rect(0, 0, 210, startY - 2, 'F');
+                            dibujarEncabezado();
+                            heightLeft -= usableHeight;
+                        }
+
+                        const sufijoRival = filtroRival !== 'todos' ? `_vs_${filtroRival.replace(/\s+/g, '_')}` : '';
+                        const sufijoJug = (tab === 'jugador' && jugadorActivo) ? `_${jugadorActivo.replace(/\s+/g, '_')}` : '';
+                        pdf.save(`GOAT_${tab}_${filtroFase}${sufijoRival}${sufijoJug}.pdf`);
                     } finally {
-                        setTab(prevTab);
                         setGenerandoPDF(false);
                     }
-                }, 400);
+                }, 200);
             };
 
             // Ordenamiento tabla general
@@ -596,7 +626,7 @@
                             <img src="GOAT.jpeg" alt="GOAT Logo" />
                             <div>
                                 <h1>Centro de Estadísticas GOAT</h1>
-                                <p>Análisis en Tiempo Real • Fase Regular & Play-Offs UNCAS 2026</p>
+                                <p>Análisis en Tiempo Real • Fase Regular & Play-Offs UNCAS</p>
                             </div>
                         </div>
                         <div className="header-actions">
@@ -661,7 +691,7 @@
                                     </button>
                                 </div>
 
-                                {/* ÁREA EXPORTABLE PARA PDF (KPIs + RESUMEN) */}
+                                {/* ÁREA EXPORTABLE PARA PDF (KPIs + PESTAÑA ACTIVA) */}
                                 <div id="reporte-export-area">
                                     {/* KPIs PRINCIPALES */}
                                     <div className="kpi-grid">
@@ -765,275 +795,277 @@
                                             </div>
                                         </>
                                     )}
-                                </div>
 
-                                {/* TAB 2: BUSCADOR INDIVIDUAL Y QUÍMICA DE PAREJAS */}
-                                {tab === 'jugador' && (
-                                    <div>
-                                        <div className="card">
-                                            <div className="card-title">🔍 Seleccionar Jugador del Plantel</div>
-                                            <select
-                                                value={jugadorActivo}
-                                                onChange={e => setJugadorActivo(e.target.value)}
-                                                style={{width: '100%', padding: '12px', borderRadius: '8px', border: '2px solid #1e3c72', fontSize: '15px', fontWeight: '700'}}
-                                            >
-                                                <option value="">-- Elegí un jugador para ver su ficha completa --</option>
-                                                {Object.entries(JUGADORES_GOAT).map(([cat, lista]) => (
-                                                    <optgroup key={cat} label={CATEGORIAS_LABEL[cat]}>
-                                                        {lista.map(j => (
-                                                            <option key={j.nombre} value={j.nombre}>
-                                                                {j.nombre} ({metrics.statsJugadores[j.nombre]?.pj || 0} PJ)
-                                                            </option>
-                                                        ))}
-                                                    </optgroup>
-                                                ))}
-                                            </select>
-                                        </div>
+                                    {/* TAB 2: BUSCADOR INDIVIDUAL Y QUÍMICA DE PAREJAS */}
+                                    {tab === 'jugador' && (
+                                        <div>
+                                            <div className="card">
+                                                <div className="card-title">🔍 Seleccionar Jugador del Plantel</div>
+                                                <select
+                                                    value={jugadorActivo}
+                                                    onChange={e => setJugadorActivo(e.target.value)}
+                                                    style={{width: '100%', padding: '12px', borderRadius: '8px', border: '2px solid #1e3c72', fontSize: '15px', fontWeight: '700'}}
+                                                >
+                                                    <option value="">-- Elegí un jugador para ver su ficha completa --</option>
+                                                    {Object.entries(JUGADORES_GOAT).map(([cat, lista]) => (
+                                                        <optgroup key={cat} label={CATEGORIAS_LABEL[cat]}>
+                                                            {lista.map(j => (
+                                                                <option key={j.nombre} value={j.nombre}>
+                                                                    {j.nombre} ({metrics.statsJugadores[j.nombre]?.pj || 0} PJ)
+                                                                </option>
+                                                            ))}
+                                                        </optgroup>
+                                                    ))}
+                                                </select>
+                                            </div>
 
-                                        {infoJugador && (
-                                            <>
-                                                <div className="kpi-grid">
-                                                    <div className="kpi-card">
-                                                        <div className="kpi-value">{infoJugador.pj}</div>
-                                                        <div className="kpi-label">Partidos Jugados</div>
-                                                        <div className="kpi-sub">{infoJugador.ganados}G - {infoJugador.perdidos}P ({infoJugador.wo} WO)</div>
-                                                    </div>
-                                                    <div className="kpi-card green">
-                                                        <div className="kpi-value" style={{color: '#10b981'}}>
-                                                            {infoJugador.pj > 0 ? Math.round((infoJugador.ganados / infoJugador.pj) * 100) : 0}%
+                                            {infoJugador && (
+                                                <>
+                                                    <div className="kpi-grid">
+                                                        <div className="kpi-card">
+                                                            <div className="kpi-value">{infoJugador.pj}</div>
+                                                            <div className="kpi-label">Partidos Jugados</div>
+                                                            <div className="kpi-sub">{infoJugador.ganados}G - {infoJugador.perdidos}P ({infoJugador.wo} WO)</div>
                                                         </div>
-                                                        <div className="kpi-label">Efectividad</div>
-                                                        <div className="kpi-sub">{CATEGORIAS_LABEL[infoJugador.categoria]}</div>
-                                                    </div>
-                                                    <div className="kpi-card gold">
-                                                        <div className="kpi-value" style={{color: '#b45309'}}>{infoJugador.puntosAportados}</div>
-                                                        <div className="kpi-label">Puntos Aportados</div>
-                                                        <div className="kpi-sub">Bonus: {infoJugador.bonusG}/{infoJugador.bonusPJ} ganados</div>
-                                                    </div>
-                                                    <div className="kpi-card purple">
-                                                        <div className="kpi-value" style={{color: '#7c3aed'}}>{infoJugador.stbG}/{infoJugador.stbPJ}</div>
-                                                        <div className="kpi-label">Súper Tie-Breaks</div>
-                                                        <div className="kpi-sub">Remontadas: {infoJugador.remontadas}</div>
-                                                    </div>
-                                                </div>
-
-                                                <div className="grid-2">
-                                                    <div className="card">
-                                                        <div className="card-title">🤝 Química con Compañeros de Dobles</div>
-                                                        {Object.values(infoJugador.parejas).length === 0 ? (
-                                                            <p style={{color: '#64748b', fontSize: '13px'}}>Sin partidos de dobles registrados en este filtro.</p>
-                                                        ) : (
-                                                            <div className="table-wrap">
-                                                                <table>
-                                                                    <thead>
-                                                                        <tr>
-                                                                            <th>Compañero/a</th>
-                                                                            <th>PJ</th>
-                                                                            <th>G - P</th>
-                                                                            <th>Efectividad</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody>
-                                                                        {Object.values(infoJugador.parejas)
-                                                                            .sort((a, b) => b.g - a.g || a.p - b.p)
-                                                                            .map(par => {
-                                                                                const pct = Math.round((par.g / par.pj) * 100);
-                                                                                return (
-                                                                                    <tr key={par.comp}>
-                                                                                        <td style={{fontWeight: '700'}}>{par.comp}</td>
-                                                                                        <td>{par.pj}</td>
-                                                                                        <td>{par.g}G - {par.p}P</td>
-                                                                                        <td>
-                                                                                            <span className={`badge ${pct >= 60 ? 'badge-green' : pct >= 40 ? 'badge-gold' : 'badge-red'}`}>
-                                                                                                {pct}%
-                                                                                            </span>
-                                                                                        </td>
-                                                                                    </tr>
-                                                                                );
-                                                                            })}
-                                                                    </tbody>
-                                                                </table>
+                                                        <div className="kpi-card green">
+                                                            <div className="kpi-value" style={{color: '#10b981'}}>
+                                                                {infoJugador.pj > 0 ? Math.round((infoJugador.ganados / infoJugador.pj) * 100) : 0}%
                                                             </div>
-                                                        )}
+                                                            <div className="kpi-label">Efectividad</div>
+                                                            <div className="kpi-sub">{CATEGORIAS_LABEL[infoJugador.categoria]}</div>
+                                                        </div>
+                                                        <div className="kpi-card gold">
+                                                            <div className="kpi-value" style={{color: '#b45309'}}>{infoJugador.puntosAportados}</div>
+                                                            <div className="kpi-label">Puntos Aportados</div>
+                                                            <div className="kpi-sub">Bonus: {infoJugador.bonusG}/{infoJugador.bonusPJ} ganados</div>
+                                                        </div>
+                                                        <div className="kpi-card purple">
+                                                            <div className="kpi-value" style={{color: '#7c3aed'}}>{infoJugador.stbG}/{infoJugador.stbPJ}</div>
+                                                            <div className="kpi-label">Súper Tie-Breaks</div>
+                                                            <div className="kpi-sub">Remontadas: {infoJugador.remontadas}</div>
+                                                        </div>
                                                     </div>
 
-                                                    <div className="card">
-                                                        <div className="card-title">🎾 Historial de Partidos ({infoJugador.partidos.length})</div>
-                                                        {infoJugador.partidos.length === 0 ? (
-                                                            <p style={{color: '#64748b', fontSize: '13px'}}>No disputó partidos en la selección actual.</p>
-                                                        ) : (
-                                                            <div style={{maxHeight: '320px', overflowY: 'auto'}}>
-                                                                {infoJugador.partidos.map((p, idx) => (
-                                                                    <div key={idx} style={{padding: '10px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px'}}>
-                                                                        <div>
-                                                                            <div style={{fontWeight: '700', fontSize: '13px'}}>
-                                                                                {p.tipo} {p.esBonus && <span className="badge badge-gold">⭐ BONUS</span>}
+                                                    <div className="grid-2">
+                                                        <div className="card">
+                                                            <div className="card-title">🤝 Química con Compañeros de Dobles</div>
+                                                            {Object.values(infoJugador.parejas).length === 0 ? (
+                                                                <p style={{color: '#64748b', fontSize: '13px'}}>Sin partidos de dobles registrados en este filtro.</p>
+                                                            ) : (
+                                                                <div className="table-wrap">
+                                                                    <table>
+                                                                        <thead>
+                                                                            <tr>
+                                                                                <th>Compañero/a</th>
+                                                                                <th>PJ</th>
+                                                                                <th>G - P</th>
+                                                                                <th>Efectividad</th>
+                                                                            </tr>
+                                                                        </thead>
+                                                                        <tbody>
+                                                                            {Object.values(infoJugador.parejas)
+                                                                                .sort((a, b) => b.g - a.g || a.p - b.p)
+                                                                                .map(par => {
+                                                                                    const pct = Math.round((par.g / par.pj) * 100);
+                                                                                    return (
+                                                                                        <tr key={par.comp}>
+                                                                                            <td style={{fontWeight: '700'}}>{par.comp}</td>
+                                                                                            <td>{par.pj}</td>
+                                                                                            <td>{par.g}G - {par.p}P</td>
+                                                                                            <td>
+                                                                                                <span className={`badge ${pct >= 60 ? 'badge-green' : pct >= 40 ? 'badge-gold' : 'badge-red'}`}>
+                                                                                                    {pct}%
+                                                                                                </span>
+                                                                                            </td>
+                                                                                        </tr>
+                                                                                    );
+                                                                                })}
+                                                                        </tbody>
+                                                                    </table>
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="card">
+                                                            <div className="card-title">🎾 Historial de Partidos ({infoJugador.partidos.length})</div>
+                                                            {infoJugador.partidos.length === 0 ? (
+                                                                <p style={{color: '#64748b', fontSize: '13px'}}>No disputó partidos en la selección actual.</p>
+                                                            ) : (
+                                                                <div style={{maxHeight: generatingPDF ? 'none' : '320px', overflowY: generatingPDF ? 'visible' : 'auto'}}>
+                                                                    {infoJugador.partidos.map((p, idx) => (
+                                                                        <div key={idx} style={{padding: '10px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px'}}>
+                                                                            <div>
+                                                                                <div style={{fontWeight: '700', fontSize: '13px'}}>
+                                                                                    {p.tipo} {p.esBonus && <span className="badge badge-gold">⭐ BONUS</span>}
+                                                                                </div>
+                                                                                <div style={{fontSize: '12px', color: '#64748b'}}>
+                                                                                    {p.instancia} vs {p.rival} • Pareja: {p.jugadores.join(' / ')}
+                                                                                </div>
                                                                             </div>
-                                                                            <div style={{fontSize: '12px', color: '#64748b'}}>
-                                                                                {p.instancia} vs {p.rival} • Pareja: {p.jugadores.join(' / ')}
-                                                                            </div>
+                                                                            <span className={`badge ${p.ganado ? 'badge-green' : 'badge-red'}`}>
+                                                                                {p.ganado ? (p.esWO ? 'GANADO (WO)' : 'GANADO') : (p.esWO ? 'PERDIDO (WO)' : 'PERDIDO')}
+                                                                            </span>
                                                                         </div>
-                                                                        <span className={`badge ${p.ganado ? 'badge-green' : 'badge-red'}`}>
-                                                                            {p.ganado ? (p.esWO ? 'GANADO (WO)' : 'GANADO') : (p.esWO ? 'PERDIDO (WO)' : 'PERDIDO')}
-                                                                        </span>
-                                                                    </div>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* TAB 3: RANKINGS TOP 10 */}
+                                    {tab === 'rankings' && (
+                                        <div className="grid-2">
+                                            <div className="card">
+                                                <div className="card-title">👥 Top 10 Parejas Más Ganadoras</div>
+                                                <div className="table-wrap">
+                                                    <table>
+                                                        <thead>
+                                                            <tr>
+                                                                <th>#</th>
+                                                                <th>Pareja</th>
+                                                                <th>G - P</th>
+                                                                <th>Efect.</th>
+                                                                <th>Pts</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {metrics.topParejas.map((p, idx) => (
+                                                                <tr key={p.nombre}>
+                                                                    <td style={{fontWeight: '800', color: idx < 3 ? '#b45309' : '#64748b'}}>{idx + 1}</td>
+                                                                    <td style={{fontWeight: '700'}}>{p.nombre}</td>
+                                                                    <td>{p.g}G - {p.p}P</td>
+                                                                    <td><span className="badge badge-green">{p.efectividad}%</span></td>
+                                                                    <td style={{fontWeight: '700'}}>{p.puntos}</td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <div className="card">
+                                                    <div className="card-title">🎯 Top 10 Puntos Aportados al Equipo</div>
+                                                    <div className="table-wrap">
+                                                        <table>
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>#</th>
+                                                                    <th>Jugador</th>
+                                                                    <th>G - P</th>
+                                                                    <th>Pts Totales</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {metrics.topPuntos.map((j, idx) => (
+                                                                    <tr key={j.nombre}>
+                                                                        <td style={{fontWeight: '800', color: idx < 3 ? '#b45309' : '#64748b'}}>{idx + 1}</td>
+                                                                        <td style={{fontWeight: '700'}}>{j.nombre}</td>
+                                                                        <td>{j.ganados}G - {j.perdidos}P</td>
+                                                                        <td><span className="badge badge-gold">{j.puntosAportados} pts</span></td>
+                                                                    </tr>
                                                                 ))}
-                                                            </div>
-                                                        )}
+                                                            </tbody>
+                                                        </table>
                                                     </div>
                                                 </div>
-                                            </>
-                                        )}
-                                    </div>
-                                )}
 
-                                {/* TAB 3: RANKINGS TOP 10 */}
-                                {tab === 'rankings' && (
-                                    <div className="grid-2">
+                                                <div className="card">
+                                                    <div className="card-title">🎾 Ranking Singlistas</div>
+                                                    <div className="table-wrap">
+                                                        <table>
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>#</th>
+                                                                    <th>Jugador</th>
+                                                                    <th>G - P</th>
+                                                                    <th>Efect.</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {metrics.topSinglistas.map((s, idx) => (
+                                                                    <tr key={s.nombre}>
+                                                                        <td style={{fontWeight: '800'}}>{idx + 1}</td>
+                                                                        <td style={{fontWeight: '700'}}>{s.nombre}</td>
+                                                                        <td>{s.g}G - {s.p}P</td>
+                                                                        <td><span className="badge badge-blue">{s.efectividad}%</span></td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* TAB 4: TABLA GENERAL DEL PLANTEL */}
+                                    {tab === 'tabla' && (
                                         <div className="card">
-                                            <div className="card-title">👥 Top 10 Parejas Más Ganadoras</div>
+                                            <div className="card-title">
+                                                <span>📋 Rendimiento Completo del Plantel</span>
+                                                <select
+                                                    value={filtroCatTabla}
+                                                    onChange={e => setFiltroCatTabla(e.target.value)}
+                                                    style={{padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px'}}
+                                                >
+                                                    <option value="todas">Todas las categorías</option>
+                                                    {Object.entries(CATEGORIAS_LABEL).map(([k, v]) => (
+                                                        <option key={k} value={k}>{v}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
                                             <div className="table-wrap">
                                                 <table>
                                                     <thead>
                                                         <tr>
-                                                            <th>#</th>
-                                                            <th>Pareja</th>
-                                                            <th>G - P</th>
-                                                            <th>Efect.</th>
-                                                            <th>Pts</th>
+                                                            <th onClick={() => toggleOrden('nombre')}>Jugador ↕</th>
+                                                            <th onClick={() => toggleOrden('categoria')}>Categoría ↕</th>
+                                                            <th onClick={() => toggleOrden('pj')}>PJ ↕</th>
+                                                            <th onClick={() => toggleOrden('ganados')}>G ↕</th>
+                                                            <th onClick={() => toggleOrden('perdidos')}>P ↕</th>
+                                                            <th onClick={() => toggleOrden('efectividad')}>Efect. % ↕</th>
+                                                            <th onClick={() => toggleOrden('bonusG')}>Bonus ↕</th>
+                                                            <th onClick={() => toggleOrden('stbG')}>STB ↕</th>
+                                                            <th onClick={() => toggleOrden('puntosAportados')}>Pts Aportados ↕</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
-                                                        {metrics.topParejas.map((p, idx) => (
-                                                            <tr key={p.nombre}>
-                                                                <td style={{fontWeight: '800', color: idx < 3 ? '#b45309' : '#64748b'}}>{idx + 1}</td>
-                                                                <td style={{fontWeight: '700'}}>{p.nombre}</td>
-                                                                <td>{p.g}G - {p.p}P</td>
-                                                                <td><span className="badge badge-green">{p.efectividad}%</span></td>
-                                                                <td style={{fontWeight: '700'}}>{p.puntos}</td>
+                                                        {jugadoresTabla.map(j => (
+                                                            <tr key={j.nombre} onClick={() => { setJugadorActivo(j.nombre); setTab('jugador'); }} style={{cursor: 'pointer'}}>
+                                                                <td style={{fontWeight: '700'}}>
+                                                                    {j.nombre} {j.capitan && <span className="badge badge-gold">C</span>}
+                                                                </td>
+                                                                <td>{CATEGORIAS_LABEL[j.categoria] || j.categoria}</td>
+                                                                <td>{j.pj}</td>
+                                                                <td style={{color: '#059669', fontWeight: '700'}}>{j.ganados}</td>
+                                                                <td style={{color: '#dc2626', fontWeight: '700'}}>{j.perdidos}</td>
+                                                                <td>
+                                                                    <span className={`badge ${j.efectividad >= 60 ? 'badge-green' : j.efectividad >= 40 ? 'badge-gold' : 'badge-gray'}`}>
+                                                                        {j.efectividad}%
+                                                                    </span>
+                                                                </td>
+                                                                <td>{j.bonusG}/{j.bonusPJ}</td>
+                                                                <td>{j.stbG}/{j.stbPJ}</td>
+                                                                <td style={{fontWeight: '800', color: '#1e3c72'}}>{j.puntosAportados}</td>
                                                             </tr>
                                                         ))}
                                                     </tbody>
                                                 </table>
                                             </div>
+                                            {!generandoPDF && (
+                                                <p style={{fontSize: '12px', color: '#64748b', marginTop: '12px'}}>
+                                                    💡 Tip: Hacé clic sobre cualquier columna para ordenar, o clic en un jugador para abrir su ficha y química con compañeros.
+                                                </p>
+                                            )}
                                         </div>
-
-                                        <div>
-                                            <div className="card">
-                                                <div className="card-title">🎯 Top 10 Puntos Aportados al Equipo</div>
-                                                <div className="table-wrap">
-                                                    <table>
-                                                        <thead>
-                                                            <tr>
-                                                                <th>#</th>
-                                                                <th>Jugador</th>
-                                                                <th>G - P</th>
-                                                                <th>Pts Totales</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {metrics.topPuntos.map((j, idx) => (
-                                                                <tr key={j.nombre}>
-                                                                    <td style={{fontWeight: '800', color: idx < 3 ? '#b45309' : '#64748b'}}>{idx + 1}</td>
-                                                                    <td style={{fontWeight: '700'}}>{j.nombre}</td>
-                                                                    <td>{j.ganados}G - {j.perdidos}P</td>
-                                                                    <td><span className="badge badge-gold">{j.puntosAportados} pts</span></td>
-                                                                </tr>
-                                                            ))}
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-
-                                            <div className="card">
-                                                <div className="card-title">🎾 Ranking Singlistas</div>
-                                                <div className="table-wrap">
-                                                    <table>
-                                                        <thead>
-                                                            <tr>
-                                                                <th>#</th>
-                                                                <th>Jugador</th>
-                                                                <th>G - P</th>
-                                                                <th>Efect.</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {metrics.topSinglistas.map((s, idx) => (
-                                                                <tr key={s.nombre}>
-                                                                    <td style={{fontWeight: '800'}}>{idx + 1}</td>
-                                                                    <td style={{fontWeight: '700'}}>{s.nombre}</td>
-                                                                    <td>{s.g}G - {s.p}P</td>
-                                                                    <td><span className="badge badge-blue">{s.efectividad}%</span></td>
-                                                                </tr>
-                                                            ))}
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* TAB 4: TABLA GENERAL DEL PLANTEL */}
-                                {tab === 'tabla' && (
-                                    <div className="card">
-                                        <div className="card-title">
-                                            <span>📋 Rendimiento Completo del Plantel</span>
-                                            <select
-                                                value={filtroCatTabla}
-                                                onChange={e => setFiltroCatTabla(e.target.value)}
-                                                style={{padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px'}}
-                                            >
-                                                <option value="todas">Todas las categorías</option>
-                                                {Object.entries(CATEGORIAS_LABEL).map(([k, v]) => (
-                                                    <option key={k} value={k}>{v}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        <div className="table-wrap">
-                                            <table>
-                                                <thead>
-                                                    <tr>
-                                                        <th onClick={() => toggleOrden('nombre')}>Jugador ↕</th>
-                                                        <th onClick={() => toggleOrden('categoria')}>Categoría ↕</th>
-                                                        <th onClick={() => toggleOrden('pj')}>PJ ↕</th>
-                                                        <th onClick={() => toggleOrden('ganados')}>G ↕</th>
-                                                        <th onClick={() => toggleOrden('perdidos')}>P ↕</th>
-                                                        <th onClick={() => toggleOrden('efectividad')}>Efect. % ↕</th>
-                                                        <th onClick={() => toggleOrden('bonusG')}>Bonus ↕</th>
-                                                        <th onClick={() => toggleOrden('stbG')}>STB ↕</th>
-                                                        <th onClick={() => toggleOrden('puntosAportados')}>Pts Aportados ↕</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {jugadoresTabla.map(j => (
-                                                        <tr key={j.nombre} onClick={() => { setJugadorActivo(j.nombre); setTab('jugador'); }} style={{cursor: 'pointer'}}>
-                                                            <td style={{fontWeight: '700'}}>
-                                                                {j.nombre} {j.capitan && <span className="badge badge-gold">C</span>}
-                                                            </td>
-                                                            <td>{CATEGORIAS_LABEL[j.categoria] || j.categoria}</td>
-                                                            <td>{j.pj}</td>
-                                                            <td style={{color: '#059669', fontWeight: '700'}}>{j.ganados}</td>
-                                                            <td style={{color: '#dc2626', fontWeight: '700'}}>{j.perdidos}</td>
-                                                            <td>
-                                                                <span className={`badge ${j.efectividad >= 60 ? 'badge-green' : j.efectividad >= 40 ? 'badge-gold' : 'badge-gray'}`}>
-                                                                    {j.efectividad}%
-                                                                </span>
-                                                            </td>
-                                                            <td>{j.bonusG}/{j.bonusPJ}</td>
-                                                            <td>{j.stbG}/{j.stbPJ}</td>
-                                                            <td style={{fontWeight: '800', color: '#1e3c72'}}>{j.puntosAportados}</td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                        <p style={{fontSize: '12px', color: '#64748b', marginTop: '12px'}}>
-                                            💡 Tip: Hacé clic sobre cualquier columna para ordenar, o clic en un jugador para abrir su ficha y química con compañeros.
-                                        </p>
-                                    </div>
-                                )}
+                                    )}
+                                </div>
                             </>
                         )}
                     </div>
