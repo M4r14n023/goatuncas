@@ -926,7 +926,6 @@
           const unsubscribe = escucharCambiosFirebase((datos) => {
             if (!datos) return;
 
-            // Ignorar eco de nuestro propio guardado o actualizaciones mientras hay un guardado local en curso
             if (
               isSavingRef.current ||
               saveTimeoutRef.current ||
@@ -1136,7 +1135,7 @@
         // --- DETECCIÓN AUTOMÁTICA DE PLAY-OFFS E INSTANCIA DE GOAT ---
         useEffect(() => {
           if (sessionStorage.getItem("goat_playoff_alert_dismissed")) return;
-          if (!equipos || equipos.length < 11) return;
+          if (!equipos || equipos.length < 2) return;
 
           const refPlayoff = firebase.database().ref("goat_playoff");
           refPlayoff.once("value", (snapshot) => {
@@ -1145,8 +1144,10 @@
             const hayActividadPlayoff = Object.keys(pData).some(
               (k) => k !== "grillas_config",
             );
+            const fechasValidas = (fechas || []).filter(Boolean);
             const faseRegularTerminada =
-              fechas.length > 0 && fechas.every((f) => f && f.isClosed);
+              fechasValidas.length > 0 &&
+              fechasValidas.every((f) => f.isClosed);
 
             if (!hayActividadPlayoff && !faseRegularTerminada) return;
 
@@ -1166,8 +1167,8 @@
               }
             });
 
-            fechas.forEach((fecha, fechaIdx) => {
-              if (!fecha || !fecha.partidos) return;
+            fechasValidas.forEach((fecha, fechaIdx) => {
+              if (!fecha.partidos) return;
               const rival = fecha.rival;
               if (tabla["GOAT"] && tabla[rival]) {
                 let ptsG = 0,
@@ -1202,9 +1203,9 @@
             });
 
             (crucesFinales || []).forEach((cruce) => {
-              if (tabla[cruce.equipo1] && tabla[cruce.equipo2]) {
-                const pts1 = parseInt(cruce.resultado1) || 0;
-                const pts2 = parseInt(cruce.resultado2) || 0;
+              if (cruce && tabla[cruce.equipo1] && tabla[cruce.equipo2]) {
+                const pts1 = parseInt(cruce.resultado1, 10) || 0;
+                const pts2 = parseInt(cruce.resultado2, 10) || 0;
                 if (pts1 > 0 || pts2 > 0) {
                   tabla[cruce.equipo1].puntosFavor += pts1;
                   tabla[cruce.equipo1].puntosContra += pts2;
@@ -1334,7 +1335,7 @@
           lineas.forEach((linea) => {
             const match = linea.match(/(\d+)\s*[-.:]\s*(.+)/);
             if (match) {
-              const numPartido = parseInt(match[1]);
+              const numPartido = parseInt(match[1], 10);
               const info = match[2].trim();
               const horarioMatch = info.match(/(\d{1,2}):(\d{2})/);
               const diaMatch = info.toLowerCase().includes("dom")
@@ -1523,7 +1524,7 @@
             };
           });
 
-          const fechasVisiblesStats = fechas.map((fecha) =>
+          const fechasVisiblesStats = (fechas || []).map((fecha) =>
             userRole === "jugador" && (!fecha || !fecha.convocada)
               ? null
               : fecha,
@@ -1594,9 +1595,9 @@
         let activeScore = { goat: 0, rival: 0, rivalName: "" };
         let hasActiveFecha = false;
 
-        for (let i = fechas.length - 1; i >= 0; i--) {
+        for (let i = (fechas || []).length - 1; i >= 0; i--) {
           const fecha = fechas[i];
-          if (fecha.isClosed) continue;
+          if (!fecha || fecha.isClosed) continue;
 
           let currentGoat = 0;
           let currentRival = 0;
@@ -1644,7 +1645,8 @@
           <div className="container">
             <div
               style={{
-                background: "linear-gradient(135deg, #1a1a1a 0%, #2d2416 100%)",
+                background:
+                  "linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%)",
                 padding: "15px",
                 display: "flex",
                 flexDirection: "column",
@@ -1657,6 +1659,7 @@
                   justifyContent: "space-between",
                   alignItems: "center",
                   gap: "10px",
+                  flexWrap: "wrap",
                 }}
               >
                 <div
@@ -1677,7 +1680,7 @@
                       style={{
                         fontSize: "1.1rem",
                         margin: "0 0 2px 0",
-                        color: "#d4af37",
+                        color: "var(--accent)",
                         textShadow: "1px 1px 2px rgba(0,0,0,0.5)",
                         lineHeight: "1.2",
                       }}
@@ -1697,7 +1700,7 @@
                         style={{
                           margin: 0,
                           fontSize: "10px",
-                          color: "#c5a572",
+                          color: "var(--accent-soft)",
                         }}
                       >
                         Seguimiento Fase Regular
@@ -1710,7 +1713,7 @@
                             gap: "4px",
                             fontSize: "10px",
                             color: "#94a3b8",
-                            borderLeft: "1px solid #475569",
+                            borderLeft: "1px solid rgba(255,255,255,0.25)",
                             paddingLeft: "6px",
                           }}
                         >
@@ -1752,15 +1755,33 @@
                     display: "flex",
                     alignItems: "center",
                     gap: "8px",
+                    flexWrap: "wrap",
                   }}
                 >
+                  <button
+                    onClick={() => (window.location.href = "playoff.html")}
+                    title="Ir al cuadro de Play-Offs"
+                    style={{
+                      background: "var(--accent)",
+                      border: "1px solid var(--accent)",
+                      color: "var(--accent-text)",
+                      padding: "4px 10px",
+                      borderRadius: "8px",
+                      fontSize: "11px",
+                      cursor: "pointer",
+                      fontWeight: "bold",
+                      margin: 0,
+                    }}
+                  >
+                    🏆 Play-Offs
+                  </button>
                   <button
                     onClick={solicitarPermisoNotificaciones}
                     title="Recibir notificaciones en el celular"
                     style={{
-                      background: "rgba(212, 175, 55, 0.2)",
-                      border: "1px solid #d4af37",
-                      color: "#d4af37",
+                      background: "rgba(255, 255, 255, 0.12)",
+                      border: "1px solid var(--accent)",
+                      color: "var(--accent)",
                       padding: "4px 8px",
                       borderRadius: "8px",
                       fontSize: "11px",
@@ -1773,7 +1794,7 @@
                   </button>
                   <span
                     style={{
-                      color: "#c5a572",
+                      color: "var(--accent-soft)",
                       fontSize: "11px",
                       fontWeight: "bold",
                     }}
@@ -1807,13 +1828,13 @@
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                   style={{
-                    background: "rgba(0,0,0,0.6)",
-                    border: "1px solid rgba(212, 175, 55, 0.4)",
+                    background: "rgba(0,0,0,0.55)",
+                    border: "1px solid var(--accent)",
                     borderRadius: "8px",
                     padding: "10px",
                     width: "100%",
                     cursor: "pointer",
-                    boxShadow: "0 4px 10px rgba(0,0,0,0.5)",
+                    boxShadow: "0 4px 10px rgba(0,0,0,0.4)",
                   }}
                 >
                   <div
@@ -1837,7 +1858,7 @@
                     </div>
                     <div
                       style={{
-                        color: "#d4af37",
+                        color: "var(--accent)",
                         fontSize: "10px",
                         fontWeight: "bold",
                       }}
@@ -1861,7 +1882,7 @@
                     <span style={{ color: colorBannerRival }}>
                       {activeScore.rival}
                     </span>{" "}
-                    {activeScore.rivalName.substring(0, 12)}
+                    {(activeScore.rivalName || "").substring(0, 12)}
                   </div>
                   {liveMatches.length > 0 ? (
                     liveMatches.slice(0, 3).map((m) => (
@@ -2095,19 +2116,19 @@
                   style={{
                     maxWidth: "400px",
                     textAlign: "center",
-                    border: "2px solid #d4af37",
-                    background: "#1a1a1a",
+                    border: "2px solid var(--accent)",
+                    background: "var(--primary)",
                   }}
                 >
                   <div style={{ marginBottom: "15px", fontSize: "40px" }}>
                     {customDialog.type === "confirm" ? "⚠️" : "🔔"}
                   </div>
-                  <h3 style={{ color: "#d4af37", marginBottom: "10px" }}>
+                  <h3 style={{ color: "var(--accent)", marginBottom: "10px" }}>
                     {customDialog.title}
                   </h3>
                   <p
                     style={{
-                      color: "#ccc",
+                      color: "#e2e8f0",
                       fontSize: "15px",
                       marginBottom: "25px",
                       lineHeight: "1.4",
@@ -2121,8 +2142,8 @@
                         className="btn"
                         style={{
                           background: "transparent",
-                          color: "#aaa",
-                          border: "1px solid #444",
+                          color: "#cbd5e1",
+                          border: "1px solid rgba(255,255,255,0.25)",
                           flex: 1,
                         }}
                         onClick={() =>
@@ -2136,8 +2157,8 @@
                       className="btn btn-warning"
                       style={{
                         flex: 1,
-                        background: "#d4af37",
-                        color: "#000",
+                        background: "var(--accent)",
+                        color: "var(--accent-text)",
                         fontWeight: "bold",
                       }}
                       onClick={() => {
@@ -2171,14 +2192,14 @@
                 <div
                   style={{
                     background:
-                      "linear-gradient(180deg, #1e1e1e 0%, #111 100%)",
-                    border: "2px solid #d4af37",
+                      "linear-gradient(180deg, var(--primary) 0%, var(--secondary) 100%)",
+                    border: "2px solid var(--accent)",
                     borderRadius: "14px",
                     padding: "28px 22px",
                     width: "100%",
                     maxWidth: "420px",
                     textAlign: "center",
-                    boxShadow: "0 0 35px rgba(212, 175, 55, 0.35)",
+                    boxShadow: "0 0 35px rgba(0, 0, 0, 0.5)",
                   }}
                 >
                   <div style={{ fontSize: "42px", marginBottom: "10px" }}>
@@ -2186,7 +2207,7 @@
                   </div>
                   <div
                     style={{
-                      color: "#d4af37",
+                      color: "var(--accent)",
                       fontSize: "18px",
                       fontWeight: "bold",
                       textTransform: "uppercase",
@@ -2222,8 +2243,8 @@
                         (window.location.href = `playoff.html?cruce=${playoffAlert.cruceId}`)
                       }
                       style={{
-                        background: "#d4af37",
-                        color: "#000",
+                        background: "var(--accent)",
+                        color: "var(--accent-text)",
                         border: "none",
                         padding: "13px 20px",
                         borderRadius: "8px",
@@ -2249,8 +2270,8 @@
                       }}
                       style={{
                         background: "transparent",
-                        color: "#aaa",
-                        border: "1px solid #444",
+                        color: "#cbd5e1",
+                        border: "1px solid rgba(255,255,255,0.25)",
                         padding: "10px",
                         borderRadius: "8px",
                         fontSize: "13px",
@@ -2274,8 +2295,8 @@
                   style={{
                     maxWidth: "400px",
                     textAlign: "center",
-                    border: "2px solid #d4af37",
-                    background: "#1a1a1a",
+                    border: "2px solid var(--accent)",
+                    background: "var(--primary)",
                   }}
                 >
                   <img
@@ -2285,15 +2306,15 @@
                       width: "80px",
                       borderRadius: "50%",
                       marginBottom: "15px",
-                      boxShadow: "0 0 15px rgba(212, 175, 55, 0.5)",
+                      boxShadow: "0 0 15px rgba(0, 0, 0, 0.5)",
                     }}
                   />
-                  <h2 style={{ color: "#d4af37", marginBottom: "10px" }}>
+                  <h2 style={{ color: "var(--accent)", marginBottom: "10px" }}>
                     ¡ETAPA DE PLAY-OFF!
                   </h2>
                   <p
                     style={{
-                      color: "#ccc",
+                      color: "#e2e8f0",
                       fontSize: "14px",
                       marginBottom: "25px",
                     }}
@@ -2316,8 +2337,8 @@
                         padding: "15px",
                         fontWeight: "bold",
                         fontSize: "16px",
-                        background: "#d4af37",
-                        color: "#000",
+                        background: "var(--accent)",
+                        color: "var(--accent-text)",
                         border: "none",
                         borderRadius: "8px",
                       }}
@@ -2329,8 +2350,8 @@
                       className="btn"
                       style={{
                         background: "transparent",
-                        color: "#aaa",
-                        border: "1px solid #444",
+                        color: "#cbd5e1",
+                        border: "1px solid rgba(255,255,255,0.25)",
                         fontSize: "13px",
                         borderRadius: "8px",
                         padding: "10px",
