@@ -2712,7 +2712,7 @@
         );
       }
 
-      function AdminTab({
+     function AdminTab({
         numEquipos,
         equipos,
         baseEquipos,
@@ -2738,20 +2738,36 @@
         guardarEnFirebase,
         cargarDesdeFirebase,
       }) {
+        // Estado del modal de Reinicio Selectivo
+        const [showResetModal, setShowResetModal] = useState(false);
+        const [conservar, setConservar] = useState({
+          equipos: true,
+          jugadores: true,
+          apariencia: true,
+          grillas: false,
+        });
+        const [nuevoCodigoEdicion, setNuevoCodigoEdicion] = useState("");
+        const [nuevoNombreEdicion, setNuevoNombreEdicion] = useState("");
+        const [procesandoReset, setProcesandoReset] = useState(false);
+
+        // Estado del Gestor de Grillas
+        const [showGrillasModal, setShowGrillasModal] = useState(false);
+        const [grillasLocal, setGrillasLocal] = useState(() => JSON.parse(JSON.stringify(GRILLAS_AUTOMATICAS)));
+        const [grillaEditando, setGrillaEditando] = useState("");
+        const [nuevaGrillaNombre, setNuevaGrillaNombre] = useState("");
+        const [slotsGrilla, setSlotsGrilla] = useState([]);
+
         const exportarDatos = () => {
           const datos = localStorage.getItem("goat_torneo_data");
           if (!datos) {
-            window.mostrarAlerta(
-              "Error",
-              "No hay datos guardados para exportar.",
-            );
+            window.mostrarAlerta("Error", "No hay datos guardados para exportar.");
             return;
           }
           const blob = new Blob([datos], { type: "application/json" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = `goat_backup_V3_${new Date().toISOString().split("T")[0]}.json`;
+          a.download = `goat_backup_${new Date().toISOString().split("T")[0]}.json`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
@@ -2770,32 +2786,160 @@
                   "Importar Backup",
                   "¿Estás seguro de sobrescribir los datos actuales con este respaldo?",
                   () => {
-                    localStorage.setItem(
-                      "goat_torneo_data",
-                      JSON.stringify(contenido),
-                    );
-                    window.mostrarAlerta(
-                      "Éxito",
-                      "Datos importados correctamente. La página se recargará.",
-                    );
-                    setTimeout(() => window.location.reload(), 1500);
-                  },
+                    localStorage.setItem("goat_torneo_data", JSON.stringify(contenido));
+                    window.mostrarAlerta("Éxito", "Datos importados. La página se recargará.");
+                    setTimeout(() => window.location.reload(), 1200);
+                  }
                 );
               } else {
-                window.mostrarAlerta(
-                  "Error",
-                  "El archivo no parece ser un respaldo válido de la app.",
-                );
+                window.mostrarAlerta("Error", "El archivo no es un respaldo válido.");
               }
             } catch (error) {
-              window.mostrarAlerta(
-                "Error",
-                "Error al leer el archivo. Asegurate de que sea un archivo JSON válido.",
-              );
+              window.mostrarAlerta("Error", "Error al leer el archivo JSON.");
             }
           };
           reader.readAsText(file);
           e.target.value = "";
+        };
+
+        const ejecutarReinicioSelectivo = async () => {
+          setProcesandoReset(true);
+          try {
+            // 1. Preparar datos limpios del torneo según lo tildado
+            const equiposMantenidos = conservar.equipos ? equipos : [];
+            const baseMantenida = conservar.equipos ? baseEquipos : EQUIPOS_POR_DEFECTO;
+
+            const nuevoTorneo = {
+              numEquipos: equiposMantenidos.length || 11,
+              equipos: equiposMantenidos,
+              baseEquipos: baseMantenida,
+              fechas: [],
+              resultados: {},
+              estadoPartidos: {},
+              posiciones: {},
+              crucesFinales: [],
+              zonasConfig: { zona1: [], zona2: [] },
+              playoffAvances: {},
+              ultimaActualizacion: new Date().toISOString(),
+            };
+
+            // 2. Limpiar Fase Regular y Play-Offs directo en Firebase
+            await database.ref("goat_torneo").set(nuevoTorneo);
+            await database.ref("goat_playoff").remove();
+
+            // 3. Limpiar grillas si NO se tildó conservarlas
+            if (!conservar.grillas) {
+              await database.ref("goat_grillas").set({});
+              localStorage.removeItem("goat_grillas_data");
+            }
+
+            // 4. Plantel GOAT: si por algún motivo destildó conservar jugadores, restaura base; si no, lo deja intacto
+            if (!conservar.jugadores && typeof JUGADORES_GOAT_BASE !== "undefined") {
+              await database.ref("goat_jugadores").set(JUGADORES_GOAT_BASE);
+              localStorage.setItem("goat_jugadores_data", JSON.stringify(JUGADORES_GOAT_BASE));
+            }
+
+            // 5. Apariencia / Edición: conserva o actualiza etiqueta si completó los campos
+            if (!conservar.apariencia && typeof TEMA_POR_DEFECTO !== "undefined") {
+              await database.ref("goat_apariencia").set(TEMA_POR_DEFECTO);
+              localStorage.setItem("goat_apariencia_data", JSON.stringify(TEMA_POR_DEFECTO));
+            } else if (nuevoCodigoEdicion.trim() || nuevoNombreEdicion.trim()) {
+              const snapAp = await database.ref("goat_apariencia").once("value");
+              const actualAp = snapAp.val() || (typeof GOAT_TEMA_ACTUAL !== "undefined" ? GOAT_TEMA_ACTUAL : {});
+              const actualizadoAp = {
+                ...actualAp,
+                ...(nuevoCodigoEdicion.trim() ? { versionTag: nuevoCodigoEdicion.trim() } : {}),
+                ...(nuevoNombreEdicion.trim() ? { edicionNombre: nuevoNombreEdicion.trim() } : {}),
+              };
+              await database.ref("goat_apariencia").set(actualizadoAp);
+              localStorage.setItem("goat_apariencia_data", JSON.stringify(actualizadoAp));
+            }
+
+            // 6. Actualizar caché local del navegador y recargar
+            localStorage.setItem("goat_torneo_data", JSON.stringify(nuevoTorneo));
+            localStorage.removeItem("goat_playoff_data");
+
+            setShowResetModal(false);
+            window.mostrarAlerta(
+              "¡Nueva Edición Lista!",
+              "Se reiniciaron los partidos, resultados y Play-Offs en la nube manteniendo lo seleccionado."
+            );
+            setTimeout(() => window.location.reload(), 1400);
+          } catch (err) {
+            console.error(err);
+            window.mostrarAlerta("Error", "No se pudo completar el reinicio en Firebase: " + err.message);
+          } finally {
+            setProcesandoReset(false);
+          }
+        };
+
+        // Funciones del Editor de Grillas
+        const abrirEditorGrillas = () => {
+          const copia = JSON.parse(JSON.stringify(GRILLAS_AUTOMATICAS));
+          setGrillasLocal(copia);
+          const primera = Object.keys(copia)[0] || "";
+          setGrillaEditando(primera);
+          setSlotsGrilla(primera ? copia[primera] : []);
+          setShowGrillasModal(true);
+        };
+
+        const seleccionarGrillaParaEditar = (key) => {
+          setGrillaEditando(key);
+          setSlotsGrilla(grillasLocal[key] ? JSON.parse(JSON.stringify(grillasLocal[key])) : []);
+        };
+
+        const crearNuevaGrilla = () => {
+          const limpia = nuevaGrillaNombre.trim().toLowerCase().replace(/\s+/g, "_");
+          if (!limpia) return;
+          const key = limpia.startsWith("grilla_") ? limpia : `grilla_${limpia}`;
+          if (grillasLocal[key]) {
+            window.mostrarAlerta("Atención", "Ya existe una grilla con ese nombre.");
+            return;
+          }
+          // Plantilla estándar de 13 turnos (7 sábado, 6 domingo) con los 26 partidos
+          const turnos = [
+            { dia: "sabado", hora: "09:00" }, { dia: "sabado", hora: "10:30" },
+            { dia: "sabado", hora: "12:00" }, { dia: "sabado", hora: "13:30" },
+            { dia: "sabado", hora: "15:00" }, { dia: "sabado", hora: "16:30" },
+            { dia: "sabado", hora: "17:45" }, { dia: "domingo", hora: "09:00" },
+            { dia: "domingo", hora: "10:30" }, { dia: "domingo", hora: "12:00" },
+            { dia: "domingo", hora: "13:30" }, { dia: "domingo", hora: "15:00" },
+            { dia: "domingo", hora: "16:30" }
+          ];
+          const nuevosSlots = PARTIDOS.map((p, i) => {
+            const turno = turnos[Math.floor(i / 2)] || { dia: "domingo", hora: "16:30" };
+            return { id: p.id, dia: turno.dia, hora: turno.hora, pos: (i % 2) + 1 };
+          });
+          const actualizadas = { ...grillasLocal, [key]: nuevosSlots };
+          setGrillasLocal(actualizadas);
+          setGrillaEditando(key);
+          setSlotsGrilla(nuevosSlots);
+          setNuevaGrillaNombre("");
+        };
+
+        const actualizarSlot = (idx, campo, valor) => {
+          const copia = [...slotsGrilla];
+          copia[idx] = { ...copia[idx], [campo]: campo === "id" || campo === "pos" ? parseInt(valor, 10) : valor };
+          setSlotsGrilla(copia);
+          setGrillasLocal({ ...grillasLocal, [grillaEditando]: copia });
+        };
+
+        const eliminarGrilla = (key) => {
+          const copia = { ...grillasLocal };
+          delete copia[key];
+          setGrillasLocal(copia);
+          const siguiente = Object.keys(copia)[0] || "";
+          setGrillaEditando(siguiente);
+          setSlotsGrilla(siguiente ? copia[siguiente] : []);
+        };
+
+        const guardarGrillasEnNube = async () => {
+          const final = grillaEditando ? { ...grillasLocal, [grillaEditando]: slotsGrilla } : grillasLocal;
+          await database.ref("goat_grillas").set(final);
+          localStorage.setItem("goat_grillas_data", JSON.stringify(final));
+          if (typeof aplicarGrillasEnMemoria === "function") aplicarGrillasEnMemoria(final);
+          setShowGrillasModal(false);
+          window.mostrarAlerta("Grillas Guardadas", "Las grillas se actualizaron en la nube para toda la app.");
         };
 
         return (
@@ -2804,221 +2948,250 @@
               ⚙️ Panel de Control Administrador
             </h2>
 
-            <div
-              style={{
-                background: "#f8f9fa",
-                padding: "20px",
-                borderRadius: "8px",
-                marginBottom: "30px",
-                border: "1px solid #e2e8f0",
-              }}
-            >
-              <h3 style={{ marginBottom: "10px", color: "#0f172a" }}>
-                💾 Respaldo y Nube
-              </h3>
-              <p
-                style={{
-                  marginBottom: "20px",
-                  color: "#64748b",
-                  fontSize: "14px",
-                }}
-              >
-                Sincronizá el estado actual del torneo o exportá copias manuales
-                de seguridad.
+            {/* GESTIÓN DE GRILLAS */}
+            <div style={{ background: "#f0f9ff", padding: "20px", borderRadius: "8px", marginBottom: "25px", border: "1px solid #bae6fd" }}>
+              <h3 style={{ marginBottom: "8px", color: "#0369a1" }}>🎲 Grillas de Horarios (Fase Regular)</h3>
+              <p style={{ marginBottom: "15px", color: "#475569", fontSize: "14px" }}>
+                Creá, editá o eliminá las grillas automáticas para las nuevas fechas sin tocar el código. ({Object.keys(GRILLAS_AUTOMATICAS).length} cargadas).
               </p>
+              <button className="btn btn-primary btn-responsive" onClick={abrirEditorGrillas}>
+                📅 Administrar Grillas
+              </button>
+            </div>
 
-              <div
-                className="flex-mobile-col"
-                style={{
-                  display: "flex",
-                  gap: "15px",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <button
-                  className="btn btn-success btn-responsive"
-                  onClick={exportarDatos}
-                >
+            {/* RESPALDO Y NUBE */}
+            <div style={{ background: "#f8f9fa", padding: "20px", borderRadius: "8px", marginBottom: "25px", border: "1px solid #e2e8f0" }}>
+              <h3 style={{ marginBottom: "10px", color: "#0f172a" }}>💾 Respaldo y Nube</h3>
+              <div className="flex-mobile-col" style={{ display: "flex", gap: "15px", alignItems: "center", flexWrap: "wrap" }}>
+                <button className="btn btn-success btn-responsive" onClick={exportarDatos}>
                   ⬇️ Exportar JSON
                 </button>
                 <div style={{ position: "relative" }}>
-                  <input
-                    type="file"
-                    id="importFile"
-                    accept=".json"
-                    style={{ display: "none" }}
-                    onChange={importarDatos}
-                  />
+                  <input type="file" id="importFile" accept=".json" style={{ display: "none" }} onChange={importarDatos} />
                   <button
                     className="btn btn-primary btn-responsive"
-                    onClick={() =>
-                      document.getElementById("importFile").click()
-                    }
+                    onClick={() => document.getElementById("importFile").click()}
                     style={{ background: "#475569", color: "white" }}
                   >
                     ⬆️ Importar JSON
                   </button>
                 </div>
-
-                <div
-                  style={{
-                    width: "2px",
-                    height: "30px",
-                    background: "#cbd5e1",
-                    margin: "0 10px",
-                  }}
-                  className="hidden-mobile"
-                ></div>
-
                 <button
                   className="btn btn-primary btn-responsive"
-                  style={{ background: "#3b82f6" }}
+                  style={{ background: "#3b82f6", color: "white" }}
                   onClick={async () => {
                     try {
                       setSyncStatus("syncing");
-                      const datos = {
-                        numEquipos,
-                        equipos,
-                        baseEquipos,
-                        fechas,
-                        resultados,
-                        posiciones,
-                        crucesFinales,
-                        zonasConfig,
-                        playoffAvances,
-                      };
-                      const syncTime = await guardarEnFirebase(datos);
+                      const syncTime = await guardarEnFirebase({
+                        numEquipos, equipos, baseEquipos, fechas, resultados,
+                        posiciones, crucesFinales, zonasConfig, playoffAvances,
+                      });
                       setSyncStatus("synced");
                       setLastSync(syncTime);
-                      window.mostrarAlerta(
-                        "Nube",
-                        "Datos guardados en Firebase exitosamente",
-                      );
+                      window.mostrarAlerta("Nube", "Datos guardados en Firebase exitosamente");
                     } catch (error) {
                       setSyncStatus("error");
-                      window.mostrarAlerta(
-                        "Error",
-                        "Error al guardar en Firebase",
-                      );
+                      window.mostrarAlerta("Error", "Error al guardar en Firebase");
                     }
                   }}
-                  disabled={syncStatus === "syncing"}
                 >
                   ☁️ Forzar Guardado Nube
                 </button>
-                <button
-                  className="btn btn-success btn-responsive"
-                  style={{ background: "#14b8a6" }}
-                  onClick={async () => {
-                    try {
-                      setSyncStatus("syncing");
-                      const datosFirebase = await cargarDesdeFirebase();
-                      if (datosFirebase) {
-                        setNumEquipos(datosFirebase.numEquipos || 11);
-                        setEquipos(datosFirebase.equipos || []);
-                        setBaseEquipos(
-                          datosFirebase.baseEquipos || EQUIPOS_POR_DEFECTO,
-                        );
-                        setFechas(datosFirebase.fechas || []);
-                        setResultados(datosFirebase.resultados || {});
-                        setPosiciones(datosFirebase.posiciones || {});
-                        setCrucesFinales(datosFirebase.crucesFinales || []);
-                        setZonasConfig(
-                          datosFirebase.zonasConfig || { zona1: [], zona2: [] },
-                        );
-                        setPlayoffAvances(datosFirebase.playoffAvances || {});
-                        setLastSync(datosFirebase.ultimaActualizacion);
-                        setSyncStatus("synced");
-                        localStorage.setItem(
-                          "goat_torneo_data",
-                          JSON.stringify(datosFirebase),
-                        );
-                        window.mostrarAlerta(
-                          "Nube",
-                          "Datos cargados desde Firebase exitosamente",
-                        );
-                      } else {
-                        window.mostrarAlerta(
-                          "Nube",
-                          "No hay datos guardados en Firebase",
-                        );
-                        setSyncStatus("local");
-                      }
-                    } catch (error) {
-                      setSyncStatus("error");
-                      window.mostrarAlerta(
-                        "Error",
-                        "Error al cargar desde Firebase",
-                      );
-                    }
-                  }}
-                  disabled={syncStatus === "syncing"}
-                >
-                  ☁️ Forzar Carga Nube
-                </button>
               </div>
               {lastSync && (
-                <p
-                  style={{
-                    marginTop: "15px",
-                    fontSize: "13px",
-                    color: "#64748b",
-                    fontWeight: "bold",
-                  }}
-                >
-                  Última sincronización en nube:{" "}
-                  {new Date(lastSync).toLocaleString("es-AR")}
+                <p style={{ marginTop: "12px", fontSize: "13px", color: "#64748b", fontWeight: "bold" }}>
+                  Última sincronización: {new Date(lastSync).toLocaleString("es-AR")}
                 </p>
               )}
             </div>
 
-            <div
-              style={{
-                background: "#fee2e2",
-                padding: "20px",
-                borderRadius: "8px",
-                border: "1px solid #fca5a5",
-              }}
-            >
-              <h3 style={{ marginBottom: "10px", color: "#b91c1c" }}>
-                ⚠️ Zona de Peligro
-              </h3>
-              <p
-                style={{
-                  marginBottom: "20px",
-                  color: "#991b1b",
-                  fontSize: "14px",
-                }}
-              >
-                Estas acciones son destructivas y no se pueden deshacer.
+            {/* REINICIO SELECTIVO DE EDICIÓN */}
+            <div style={{ background: "#fee2e2", padding: "20px", borderRadius: "8px", border: "1px solid #fca5a5" }}>
+              <h3 style={{ marginBottom: "10px", color: "#b91c1c" }}>🔄 Cambio de Edición / Reiniciar Torneo</h3>
+              <p style={{ marginBottom: "15px", color: "#991b1b", fontSize: "14px" }}>
+                Borra fechas, resultados, tablas y Play-Offs en la nube (Firebase) y en la app, permitiéndote elegir qué conservar.
               </p>
               <button
                 className="btn btn-danger btn-responsive"
-                onClick={() => {
-                  window.mostrarConfirmacion(
-                    "Peligro",
-                    "¿Estás seguro de que querés borrar el torneo actual? OJO: La base de clubes se mantendrá, pero las fechas y resultados se borrarán de tu navegador (tendrás que pisarlo en la nube manualmente luego).",
-                    () => {
-                      const datosGuardados =
-                        localStorage.getItem("goat_torneo_data");
-                      let backupBase = EQUIPOS_POR_DEFECTO;
-                      if (datosGuardados)
-                        backupBase =
-                          JSON.parse(datosGuardados).baseEquipos || backupBase;
-                      localStorage.removeItem("goat_torneo_data");
-                      localStorage.setItem(
-                        "goat_torneo_data",
-                        JSON.stringify({ baseEquipos: backupBase }),
-                      );
-                      window.location.reload();
-                    },
-                  );
-                }}
+                onClick={() => setShowResetModal(true)}
               >
-                🗑️ Resetear Torneo Actual
+                🗑️ Reiniciar Datos / Nueva Edición
               </button>
             </div>
+
+            {/* MODAL REINICIO SELECTIVO */}
+            {showResetModal && (
+              <div className="modal" onClick={() => !procesandoReset && setShowResetModal(false)}>
+                <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "520px" }}>
+                  <div className="modal-header" style={{ color: "#b91c1c" }}>
+                    ¿Desea reiniciar todos los datos?
+                  </div>
+                  <p style={{ fontSize: "14px", color: "#475569", marginBottom: "16px" }}>
+                    Se eliminarán todas las <strong>fechas, convocatorias, resultados, posiciones y Play-Offs</strong> tanto de la app como de Firebase. Tildá lo que deseás <strong>conservar</strong>:
+                  </p>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px", background: "#f8fafc", padding: "15px", borderRadius: "10px", border: "1px solid #e2e8f0", marginBottom: "16px" }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: "10px", margin: 0, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={conservar.jugadores}
+                        onChange={(e) => setConservar({ ...conservar, jugadores: e.target.checked })}
+                      />
+                      <span><strong>Plantel de Jugadores GOAT</strong> (Recomendado: mantener)</span>
+                    </label>
+
+                    <label style={{ display: "flex", alignItems: "center", gap: "10px", margin: 0, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={conservar.equipos}
+                        onChange={(e) => setConservar({ ...conservar, equipos: e.target.checked })}
+                      />
+                      <span><strong>Equipos Participantes</strong> (Luego podés repetir o agregar nuevos)</span>
+                    </label>
+
+                    <label style={{ display: "flex", alignItems: "center", gap: "10px", margin: 0, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={conservar.apariencia}
+                        onChange={(e) => setConservar({ ...conservar, apariencia: e.target.checked })}
+                      />
+                      <span><strong>Paleta de Colores y Estética</strong></span>
+                    </label>
+
+                    <label style={{ display: "flex", alignItems: "center", gap: "10px", margin: 0, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={conservar.grillas}
+                        onChange={(e) => setConservar({ ...conservar, grillas: e.target.checked })}
+                      />
+                      <span><strong>Grillas de Horarios Actuales</strong> (Destildar para renovarlas)</span>
+                    </label>
+                  </div>
+
+                  <div style={{ background: "#fffbeb", padding: "12px", borderRadius: "8px", border: "1px solid #fde68a", marginBottom: "18px" }}>
+                    <div style={{ fontSize: "12px", fontWeight: "700", color: "#92400e", marginBottom: "8px" }}>
+                      Opcional: Actualizar etiqueta de la nueva edición ahora
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                      <input
+                        type="text"
+                        placeholder="Ej: V4"
+                        value={nuevoCodigoEdicion}
+                        onChange={(e) => setNuevoCodigoEdicion(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Ej: Edición 4"
+                        value={nuevoNombreEdicion}
+                        onChange={(e) => setNuevoNombreEdicion(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex-mobile-col" style={{ display: "flex", gap: "10px" }}>
+                    <button
+                      className="btn btn-danger btn-responsive"
+                      disabled={procesandoReset}
+                      onClick={ejecutarReinicioSelectivo}
+                    >
+                      {procesandoReset ? "Reiniciando en nube..." : "Confirmar Reinicio"}
+                    </button>
+                    <button
+                      className="btn btn-responsive"
+                      style={{ background: "#e2e8f0", color: "#334155" }}
+                      disabled={procesandoReset}
+                      onClick={() => setShowResetModal(false)}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL EDITOR DE GRILLAS */}
+            {showGrillasModal && (
+              <div className="modal" onClick={() => setShowGrillasModal(false)}>
+                <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "750px" }}>
+                  <div className="modal-header">🎲 Editor de Grillas de Horarios</div>
+
+                  <div style={{ display: "flex", gap: "8px", marginBottom: "15px", flexWrap: "wrap" }}>
+                    <input
+                      type="text"
+                      placeholder="Nombre nueva grilla (ej: 15_mar)"
+                      value={nuevaGrillaNombre}
+                      onChange={(e) => setNuevaGrillaNombre(e.target.value)}
+                      style={{ flex: 1, minWidth: "200px" }}
+                    />
+                    <button className="btn btn-success" style={{ margin: 0 }} onClick={crearNuevaGrilla}>
+                      ➕ Crear Grilla
+                    </button>
+                  </div>
+
+                  {Object.keys(grillasLocal).length > 0 ? (
+                    <>
+                      <div style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "15px", flexWrap: "wrap" }}>
+                        <select
+                          value={grillaEditando}
+                          onChange={(e) => seleccionarGrillaParaEditar(e.target.value)}
+                          style={{ flex: 1 }}
+                        >
+                          {Object.keys(grillasLocal).map((k) => (
+                            <option key={k} value={k}>
+                              {k.replace(/^grilla_/i, "Grilla ").replace(/_/g, " ")}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          className="btn btn-danger"
+                          style={{ margin: 0 }}
+                          onClick={() => eliminarGrilla(grillaEditando)}
+                        >
+                          🗑️ Borrar esta grilla
+                        </button>
+                      </div>
+
+                      <div style={{ maxHeight: "340px", overflowY: "auto", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "10px", marginBottom: "15px" }}>
+                        {slotsGrilla.map((slot, idx) => (
+                          <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 2fr 0.7fr", gap: "6px", marginBottom: "6px", alignItems: "center" }}>
+                            <select value={slot.dia} onChange={(e) => actualizarSlot(idx, "dia", e.target.value)}>
+                              <option value="sabado">Sábado</option>
+                              <option value="domingo">Domingo</option>
+                            </select>
+                            <input
+                              type="text"
+                              value={slot.hora}
+                              onChange={(e) => actualizarSlot(idx, "hora", e.target.value)}
+                              placeholder="09:00"
+                            />
+                            <select value={slot.id} onChange={(e) => actualizarSlot(idx, "id", e.target.value)}>
+                              {PARTIDOS.map((p) => (
+                                <option key={p.id} value={p.id}>{p.id} - {p.tipo}</option>
+                              ))}
+                            </select>
+                            <select value={slot.pos} onChange={(e) => actualizarSlot(idx, "pos", e.target.value)}>
+                              <option value={1}>P1</option>
+                              <option value={2}>P2</option>
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="warning">No hay grillas cargadas. Creá una arriba para empezar.</div>
+                  )}
+
+                  <div className="flex-mobile-col" style={{ display: "flex", gap: "10px" }}>
+                    <button className="btn btn-primary btn-responsive" onClick={guardarGrillasEnNube}>
+                      💾 Guardar Grillas en la Nube
+                    </button>
+                    <button className="btn btn-danger btn-responsive" onClick={() => setShowGrillasModal(false)}>
+                      Cerrar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         );
       }
@@ -3030,11 +3203,9 @@
         onGuardar,
         onClose,
       }) {
-        const [rivales, setRivales] = useState(() => {
-          const lista = [...baseEquipos];
-          while (lista.length < 10) lista.push("");
-          return lista.slice(0, 10);
-        });
+        const [rivales, setRivales] = useState(() =>
+          baseEquipos && baseEquipos.length > 0 ? [...baseEquipos] : [...EQUIPOS_POR_DEFECTO]
+        );
 
         const handleCambioRival = (index, valor) => {
           const nuevos = [...rivales];
@@ -3042,68 +3213,69 @@
           setRivales(nuevos);
         };
 
+        const agregarRival = () => setRivales([...rivales, ""]);
+        const quitarRival = (idx) => {
+          if (rivales.length <= 2) return;
+          setRivales(rivales.filter((_, i) => i !== idx));
+        };
+
         return (
           <div className="modal" onClick={onClose}>
             <div
               className="modal-content"
               onClick={(e) => e.stopPropagation()}
-              style={{ maxWidth: "500px" }}
+              style={{ maxWidth: "520px" }}
             >
               <div className="modal-header">
-                Cargar Equipos (Fase Regular V3)
+                Cargar / Editar Equipos Rivales
               </div>
-              <p
-                style={{
-                  marginBottom: "20px",
-                  color: "#666",
-                  fontSize: "14px",
-                }}
-              >
-                El equipo "GOAT" se añade automáticamente. Confirmá los 10
-                clubes rivales para llegar a los 11 totales.
+              <p style={{ marginBottom: "15px", color: "#666", fontSize: "14px" }}>
+                "GOAT" se incluye automáticamente. Podés mantener los actuales, editar nombres o agregar nuevos clubes.
               </p>
 
-              <div
-                style={{
-                  maxHeight: "400px",
-                  overflowY: "auto",
-                  paddingRight: "10px",
-                  marginBottom: "20px",
-                }}
-              >
+              <div style={{ maxHeight: "380px", overflowY: "auto", paddingRight: "8px", marginBottom: "15px" }}>
                 {rivales.map((nombre, idx) => (
-                  <div
-                    key={idx}
-                    className="form-group"
-                    style={{ marginBottom: "10px" }}
-                  >
-                    <label style={{ fontSize: "12px" }}>Rival {idx + 1}</label>
+                  <div key={idx} style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
                     <input
                       type="text"
+                      placeholder={`Rival ${idx + 1}`}
                       value={nombre}
                       onChange={(e) => handleCambioRival(idx, e.target.value)}
                     />
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      style={{ padding: "8px 12px", margin: 0 }}
+                      onClick={() => quitarRival(idx)}
+                      title="Quitar equipo"
+                    >
+                      ✕
+                    </button>
                   </div>
                 ))}
               </div>
 
-              <div
-                className="flex-mobile-col"
-                style={{ display: "flex", gap: "10px" }}
+              <button
+                type="button"
+                className="btn"
+                style={{ background: "#e2e8f0", color: "#1e293b", width: "100%", marginBottom: "15px" }}
+                onClick={agregarRival}
               >
+                ➕ Agregar Otro Equipo Rival
+              </button>
+
+              <div className="flex-mobile-col" style={{ display: "flex", gap: "10px" }}>
                 <button
                   className="btn btn-primary btn-responsive"
                   onClick={() => {
-                    setBaseEquipos(rivales);
-                    onGuardar(rivales);
+                    const limpios = rivales.map((r) => r.trim()).filter(Boolean);
+                    setBaseEquipos(limpios);
+                    onGuardar(limpios);
                   }}
                 >
-                  Guardar e Iniciar Torneo
+                  Guardar ({rivales.filter((r) => r.trim()).length + 1} equipos)
                 </button>
-                <button
-                  className="btn btn-danger btn-responsive"
-                  onClick={onClose}
-                >
+                <button className="btn btn-danger btn-responsive" onClick={onClose}>
                   Cancelar
                 </button>
               </div>
@@ -3125,67 +3297,34 @@
         setFechas,
       }) {
         const [showEquiposModal, setShowEquiposModal] = useState(false);
+        const [cantidadFechas, setCantidadFechas] = useState(() =>
+          fechas && fechas.length > 0 ? fechas.length : 4
+        );
 
-        const cargarFixtureOficial = () => {
-          if (equipos.length < 11) {
-            window.mostrarAlerta("Error", "Cargá primero los equipos");
-            return;
+        React.useEffect(() => {
+          if (fechas && fechas.length > cantidadFechas) {
+            setCantidadFechas(fechas.length);
           }
-          window.mostrarConfirmacion(
-            "Fixture",
-            "Esto sobreescribirá las fechas configuradas. ¿Continuar?",
-            () => {
-              const fixtureV3 = [
-                { numero: 1, rival: "La Sede", fechaCalendario: "2026-08-23" },
-                { numero: 2, rival: "Tresa", fechaCalendario: "2026-08-30" },
-                {
-                  numero: 3,
-                  rival: "Tiro Federal",
-                  fechaCalendario: "2026-09-20",
-                },
-                {
-                  numero: 4,
-                  rival: "Tercer Tiempo",
-                  fechaCalendario: "2026-10-04",
-                },
-              ];
+        }, [fechas]);
 
-              const nuevasFechas = fixtureV3.map((f) => ({
-                numero: f.numero,
-                rival: f.rival,
-                fechaCalendario: f.fechaCalendario,
-                partidos: PARTIDOS.map((p) => ({
-                  ...p,
-                  jugadores: [],
-                  horario: "",
-                  dia: "sabado",
-                  ganado: false,
-                })),
-                partidoBonus: null,
-                categoriasHabilitadas: {
-                  caballeros_5ta_en_4ta: false,
-                  caballeros_4ta_en_3ra: false,
-                  caballeros_3ra_en_2da: false,
-                  damas_c_en_b: false,
-                  damas_b_en_a: false,
-                },
-                jugadoresHabilitados: [],
-                convocada: false,
-              }));
+        const etiquetaVersion =
+          typeof GOAT_TEMA_ACTUAL !== "undefined" && GOAT_TEMA_ACTUAL.versionTag
+            ? GOAT_TEMA_ACTUAL.versionTag
+            : "V3";
 
-              setFechas(nuevasFechas);
-              window.mostrarAlerta(
-                "Éxito",
-                "¡Fixture Oficial V3 (GOAT) cargado exitosamente!",
-              );
-            },
-          );
+        const quitarUltimaFecha = () => {
+          if (cantidadFechas <= 1) return;
+          const nuevaCant = cantidadFechas - 1;
+          setCantidadFechas(nuevaCant);
+          if (fechas.length > nuevaCant) {
+            setFechas(fechas.slice(0, nuevaCant));
+          }
         };
 
         return (
           <div>
             <h2 style={{ marginBottom: "20px", color: "#1e3c72" }}>
-              Configuración del Torneo V3
+              Configuración del Torneo {etiquetaVersion}
             </h2>
 
             {userRole !== "jugador" && (
@@ -3193,23 +3332,25 @@
                 <label>Número total de equipos (Tabla Única)</label>
                 <input
                   type="number"
-                  value={numEquipos}
+                  value={equipos.length > 0 ? equipos.length : numEquipos}
                   disabled={true}
                   style={{ background: "#f1f5f9" }}
                 />
                 <small style={{ color: "#64748b" }}>
-                  * Fijado en 11 equipos por reglamento de la Edición 3.
+                  Se actualiza automáticamente según los equipos cargados (incluye a GOAT).
                 </small>
               </div>
             )}
 
-            {userRole !== "jugador" && equipos.length < 11 && (
+            {userRole !== "jugador" && (
               <div className="form-group">
                 <button
                   className="btn btn-primary btn-responsive"
                   onClick={() => setShowEquiposModal(true)}
                 >
-                  Cargar 10 Equipos Rivales
+                  {equipos.length === 0
+                    ? "➕ Cargar Equipos Rivales"
+                    : `✏️ Editar / Agregar Equipos (${equipos.length} activos)`}
                 </button>
               </div>
             )}
@@ -3245,7 +3386,7 @@
               </div>
             )}
 
-            {equipos.length === 11 && (
+            {equipos.length > 0 && (
               <div
                 style={{ marginTop: userRole !== "jugador" ? "40px" : "0px" }}
               >
@@ -3269,23 +3410,32 @@
                       }}
                     >
                       <h3 style={{ margin: 0, color: "#1e3c72" }}>
-                        Configurar Fechas
+                        Configurar Fechas ({cantidadFechas})
                       </h3>
-                      <button
-                        className="btn"
-                        style={{
-                          background: "#d4af37",
-                          color: "black",
-                          fontWeight: "bold",
-                        }}
-                        onClick={cargarFixtureOficial}
-                      >
-                        🎾 Cargar Fixture Oficial (V3)
-                      </button>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="btn btn-success"
+                          style={{ margin: 0, padding: "8px 14px", fontSize: "13px" }}
+                          onClick={() => setCantidadFechas((c) => c + 1)}
+                        >
+                          ➕ Agregar Fecha
+                        </button>
+                        {cantidadFechas > 1 && (
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            style={{ margin: 0, padding: "8px 14px", fontSize: "13px" }}
+                            onClick={quitarUltimaFecha}
+                          >
+                            ➖ Quitar Última
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="grid-2">
-                      {[1, 2, 3, 4].map((numFecha) => (
+                      {Array.from({ length: cantidadFechas }, (_, i) => i + 1).map((numFecha) => (
                         <div
                           key={numFecha}
                           className="form-group"
@@ -3317,7 +3467,7 @@
                         </div>
                       ))}
                     </div>
-                    {fechas.length === 4 && (
+                    {fechas.length >= cantidadFechas && fechas.every((f) => f.rival) && (
                       <div className="success-message">
                         ✓ Todas las fechas configuradas. Ir a la pestaña
                         "Fechas" para armar los equipos.
@@ -3332,1155 +3482,1142 @@
       }
 
       function FechasTab({
-        userRole,
-        fechas,
-        procesarHorarios,
-        actualizarJugadores,
-        contarPartidosJugador,
-        generarPDF,
-        setFechas,
-      }) {
-        const [fechaSeleccionada, setFechaSeleccionada] = useState(0);
-        const [showHorarioModal, setShowHorarioModal] = useState(false);
-        const [horarioActual, setHorarioActual] = useState({
+  userRole,
+  fechas,
+  procesarHorarios,
+  actualizarJugadores,
+  contarPartidosJugador,
+  generarPDF,
+  setFechas,
+}) {
+  const [fechaSeleccionada, setFechaSeleccionada] = useState(0);
+  const [showHorarioModal, setShowHorarioModal] = useState(false);
+  const [horarioActual, setHorarioActual] = useState({
+    dia: "sabado",
+    hora: "09:00",
+    partido1: "",
+    partido2: "",
+  });
+  const [editandoHorario, setEditandoHorario] = useState(null);
+  const [showCategoriasModal, setShowCategoriasModal] = useState(false);
+  const [categoriasTemp, setCategoriasTemp] = useState({});
+  const [jugadoresHabilitadosTemp, setJugadoresHabilitadosTemp] = useState([]);
+  const [pdfVisor, setPdfVisor] = useState(null);
+
+  const [vistaInterna, setVistaInterna] = useState("convocatoria");
+  const [grillaSeleccionada, setGrillaSeleccionada] = useState("");
+
+  const versionTag =
+    (typeof GOAT_TEMA_ACTUAL !== "undefined" && GOAT_TEMA_ACTUAL.versionTag) ||
+    "V3";
+
+  // Si hay un hueco en el índice seleccionado (ej. Fecha 1 vacía y Fecha 2 cargada), salta a la primera válida
+  useEffect(() => {
+    if (fechas && fechas.length > 0 && !fechas[fechaSeleccionada]) {
+      const primerIndiceValido = fechas.findIndex((f) => Boolean(f));
+      if (primerIndiceValido !== -1) {
+        setFechaSeleccionada(primerIndiceValido);
+      }
+    }
+  }, [fechas, fechaSeleccionada]);
+
+  const fecha = fechas[fechaSeleccionada];
+
+  useEffect(() => {
+    if (fecha && userRole === "jugador" && !fecha.convocada) {
+      setVistaInterna("cronograma");
+    }
+  }, [fecha, userRole]);
+
+  const aplicarGrillaAutomatica = () => {
+    if (!GRILLAS_AUTOMATICAS || !GRILLAS_AUTOMATICAS[grillaSeleccionada]) {
+      window.mostrarAlerta(
+        "Atención",
+        "Seleccioná una grilla válida del menú."
+      );
+      return;
+    }
+
+    const nombreLindo = grillaSeleccionada
+      .replace(/^grilla_/i, "")
+      .replace(/_/g, " ");
+
+    window.mostrarConfirmacion(
+      "Aplicar Grilla",
+      `¿Aplicar la Grilla ${nombreLindo}? Esto sobrescribirá los horarios de esta fecha.`,
+      () => {
+        const grilla = GRILLAS_AUTOMATICAS[grillaSeleccionada];
+        const nuevasFechas = [...fechas];
+        const fechaActual = { ...nuevasFechas[fechaSeleccionada] };
+
+        fechaActual.partidos = fechaActual.partidos.map((p) => ({
+          ...p,
+          dia: "sabado",
+          horario: "",
+          posicion: undefined,
+        }));
+
+        let asignadosCount = 0;
+        grilla.forEach((g) => {
+          const partidoIndex = fechaActual.partidos.findIndex(
+            (p) => Number(p.id) === Number(g.id)
+          );
+          if (partidoIndex !== -1) {
+            fechaActual.partidos[partidoIndex] = {
+              ...fechaActual.partidos[partidoIndex],
+              dia: g.dia,
+              horario: g.hora,
+              posicion: g.pos,
+            };
+            asignadosCount++;
+          }
+        });
+
+        nuevasFechas[fechaSeleccionada] = fechaActual;
+        setFechas(nuevasFechas);
+
+        window.mostrarAlerta(
+          "¡Éxito!",
+          `Grilla ${nombreLindo} aplicada exitosamente (${asignadosCount} partidos programados).`
+        );
+        setGrillaSeleccionada("");
+      }
+    );
+  };
+
+  if (!fechas || fechas.filter(Boolean).length === 0)
+    return (
+      <div className="warning">
+        Por favor, que un Capitán configure primero los equipos y las fechas.
+      </div>
+    );
+
+  const abrirCategoriasModal = () => {
+    setCategoriasTemp(
+      fecha.categoriasHabilitadas || {
+        caballeros_5ta_en_4ta: false,
+        caballeros_4ta_en_3ra: false,
+        caballeros_3ra_en_2da: false,
+        damas_c_en_b: false,
+        damas_b_en_a: false,
+      }
+    );
+    setJugadoresHabilitadosTemp(fecha.jugadoresHabilitados || []);
+    setShowCategoriasModal(true);
+  };
+
+  const guardarCategorias = () => {
+    const nuevasFechas = [...fechas];
+    nuevasFechas[fechaSeleccionada].categoriasHabilitadas = categoriasTemp;
+    nuevasFechas[fechaSeleccionada].jugadoresHabilitados =
+      jugadoresHabilitadosTemp;
+    setFechas(nuevasFechas);
+    setShowCategoriasModal(false);
+  };
+
+  const toggleJugadorHabilitado = (nombreJugador, categoriaDestino) => {
+    const existe = jugadoresHabilitadosTemp.find(
+      (j) =>
+        j.jugador === nombreJugador && j.categoriaDestino === categoriaDestino
+    );
+    if (existe)
+      setJugadoresHabilitadosTemp(
+        jugadoresHabilitadosTemp.filter(
+          (j) =>
+            !(
+              j.jugador === nombreJugador &&
+              j.categoriaDestino === categoriaDestino
+            )
+        )
+      );
+    else
+      setJugadoresHabilitadosTemp([
+        ...jugadoresHabilitadosTemp,
+        { jugador: nombreJugador, categoriaDestino },
+      ]);
+  };
+
+  const toggleConvocatoria = () => {
+    const nuevasFechas = [...fechas];
+    nuevasFechas[fechaSeleccionada].convocada =
+      !nuevasFechas[fechaSeleccionada].convocada;
+    setFechas(nuevasFechas);
+  };
+
+  const toggleWO = (fechaIdx, partidoId) => {
+    window.mostrarConfirmacion(
+      "Declarar Walkover (WO)",
+      "¿Confirmar WO por falta de jugadores? El equipo rival recibirá los puntos y no afectará las estadísticas individuales.",
+      () => {
+        const nuevasFechas = [...fechas];
+        const pIdx = nuevasFechas[fechaIdx].partidos.findIndex(
+          (p) => p.id === partidoId
+        );
+        nuevasFechas[fechaIdx].partidos[pIdx].wo =
+          !nuevasFechas[fechaIdx].partidos[pIdx].wo;
+        if (nuevasFechas[fechaIdx].partidos[pIdx].wo) {
+          nuevasFechas[fechaIdx].partidos[pIdx].jugadores = [];
+        }
+        setFechas(nuevasFechas);
+      }
+    );
+  };
+
+  const getPartidosDisponibles = (excluirPartido = null) => {
+    return PARTIDOS.filter((p) => {
+      if (editandoHorario) {
+        const partidoDelHorario = fecha.partidos.find(
+          (fp) =>
+            fp.id === p.id &&
+            fp.horario === editandoHorario.horario &&
+            fp.dia === editandoHorario.dia
+        );
+        if (partidoDelHorario) return true;
+      }
+      if (excluirPartido && p.id === excluirPartido) return false;
+      const partidoAsignado = fecha.partidos.find((fp) => fp.id === p.id);
+      return !partidoAsignado?.horario;
+    });
+  };
+
+  const partidosDisponiblesP1 = getPartidosDisponibles();
+  const partidosDisponiblesP2 = getPartidosDisponibles(
+    parseInt(horarioActual.partido1)
+  );
+
+  const agregarHorario = () => {
+    if (!horarioActual.partido1 || !horarioActual.partido2) {
+      window.mostrarAlerta(
+        "Faltan datos",
+        "Debes seleccionar los 2 partidos para este horario"
+      );
+      return;
+    }
+    const nuevasFechas = [...fechas];
+    const fechaIdx = fechaSeleccionada;
+    if (editandoHorario) {
+      nuevasFechas[fechaIdx].partidos = nuevasFechas[fechaIdx].partidos.map(
+        (p) => {
+          if (
+            p.dia === editandoHorario.dia &&
+            p.horario === editandoHorario.horario
+          )
+            return {
+              ...p,
+              dia: "sabado",
+              horario: "",
+              posicion: undefined,
+            };
+          return p;
+        }
+      );
+    }
+    const idx1 = nuevasFechas[fechaIdx].partidos.findIndex(
+      (p) => p.id === parseInt(horarioActual.partido1)
+    );
+    if (idx1 !== -1) {
+      nuevasFechas[fechaIdx].partidos[idx1].horario = horarioActual.hora;
+      nuevasFechas[fechaIdx].partidos[idx1].dia = horarioActual.dia;
+      nuevasFechas[fechaIdx].partidos[idx1].posicion = 1;
+    }
+    const idx2 = nuevasFechas[fechaIdx].partidos.findIndex(
+      (p) => p.id === parseInt(horarioActual.partido2)
+    );
+    if (idx2 !== -1) {
+      nuevasFechas[fechaIdx].partidos[idx2].horario = horarioActual.hora;
+      nuevasFechas[fechaIdx].partidos[idx2].dia = horarioActual.dia;
+      nuevasFechas[fechaIdx].partidos[idx2].posicion = 2;
+    }
+
+    setFechas(nuevasFechas);
+
+    const partidosSinAsignarAhora = PARTIDOS.filter(
+      (p) =>
+        !nuevasFechas[fechaIdx].partidos.find((fp) => fp.id === p.id)?.horario
+    );
+
+    if (!editandoHorario && partidosSinAsignarAhora.length >= 2) {
+      const horariosUsados = {};
+      nuevasFechas[fechaIdx].partidos.forEach((p) => {
+        if (p.horario) horariosUsados[`${p.dia}-${p.horario}`] = true;
+      });
+      const horariosPosibles = [
+        { dia: "sabado", hora: "09:00" },
+        { dia: "sabado", hora: "10:30" },
+        { dia: "sabado", hora: "12:00" },
+        { dia: "sabado", hora: "13:30" },
+        { dia: "sabado", hora: "15:00" },
+        { dia: "sabado", hora: "16:30" },
+        { dia: "sabado", hora: "17:45" },
+        { dia: "domingo", hora: "09:00" },
+        { dia: "domingo", hora: "10:30" },
+        { dia: "domingo", hora: "12:00" },
+        { dia: "domingo", hora: "13:30" },
+        { dia: "domingo", hora: "15:00" },
+      ];
+      const siguienteHorario = horariosPosibles.find(
+        (h) => !horariosUsados[`${h.dia}-${h.hora}`]
+      );
+
+      if (siguienteHorario) {
+        setHorarioActual({
+          dia: siguienteHorario.dia,
+          hora: siguienteHorario.hora,
+          partido1: "",
+          partido2: "",
+        });
+      } else {
+        setHorarioActual({
           dia: "sabado",
           hora: "09:00",
           partido1: "",
           partido2: "",
         });
-        const [editandoHorario, setEditandoHorario] = useState(null);
-        const [showCategoriasModal, setShowCategoriasModal] = useState(false);
-        const [categoriasTemp, setCategoriasTemp] = useState({});
-        const [jugadoresHabilitadosTemp, setJugadoresHabilitadosTemp] =
-          useState([]);
-        const [pdfVisor, setPdfVisor] = useState(null);
-
-        const [vistaInterna, setVistaInterna] = useState("convocatoria");
-        const [grillaSeleccionada, setGrillaSeleccionada] = useState("");
-
-        const fecha = fechas[fechaSeleccionada];
-
-        useEffect(() => {
-          if (fecha && userRole === "jugador" && !fecha.convocada) {
-            setVistaInterna("cronograma");
-          }
-        }, [fecha, userRole]);
-
-        const aplicarGrillaAutomatica = () => {
-          if (!GRILLAS_AUTOMATICAS[grillaSeleccionada]) {
-            window.mostrarAlerta(
-              "Atención",
-              "Seleccioná una grilla válida del menú.",
-            );
-            return;
-          }
-
-          const nombreLindo = grillaSeleccionada
-            .replace("grilla_", "")
-            .replace(/_/g, " ");
-
-          window.mostrarConfirmacion(
-            "Aplicar Grilla",
-            `¿Aplicar la Grilla ${nombreLindo}? Esto sobrescribirá los horarios de esta fecha.`,
-            () => {
-              const grilla = GRILLAS_AUTOMATICAS[grillaSeleccionada];
-              const nuevasFechas = [...fechas];
-              const fechaActual = { ...nuevasFechas[fechaSeleccionada] };
-
-              fechaActual.partidos = fechaActual.partidos.map((p) => ({
-                ...p,
-                dia: "sabado",
-                horario: "",
-                posicion: undefined,
-              }));
-
-              let asignadosCount = 0;
-              grilla.forEach((g) => {
-                const partidoIndex = fechaActual.partidos.findIndex(
-                  (p) => Number(p.id) === Number(g.id),
-                );
-                if (partidoIndex !== -1) {
-                  fechaActual.partidos[partidoIndex] = {
-                    ...fechaActual.partidos[partidoIndex],
-                    dia: g.dia,
-                    horario: g.hora,
-                    posicion: g.pos,
-                  };
-                  asignadosCount++;
-                }
-              });
-
-              nuevasFechas[fechaSeleccionada] = fechaActual;
-              setFechas(nuevasFechas);
-
-              window.mostrarAlerta(
-                "¡Éxito!",
-                `Grilla ${nombreLindo} aplicada exitosamente (${asignadosCount} partidos programados).`,
-              );
-              setGrillaSeleccionada("");
-            },
-          );
-        };
-
-        if (fechas.length === 0)
-          return (
-            <div className="warning">
-              Por favor, que un Capitán configure primero los equipos y las
-              fechas.
-            </div>
-          );
-
-        const abrirCategoriasModal = () => {
-          setCategoriasTemp(
-            fecha.categoriasHabilitadas || {
-              caballeros_5ta_en_4ta: false,
-              caballeros_4ta_en_3ra: false,
-              caballeros_3ra_en_2da: false,
-              damas_c_en_b: false,
-              damas_b_en_a: false,
-            },
-          );
-          setJugadoresHabilitadosTemp(fecha.jugadoresHabilitados || []);
-          setShowCategoriasModal(true);
-        };
-        const guardarCategorias = () => {
-          const nuevasFechas = [...fechas];
-          nuevasFechas[fechaSeleccionada].categoriasHabilitadas =
-            categoriasTemp;
-          nuevasFechas[fechaSeleccionada].jugadoresHabilitados =
-            jugadoresHabilitadosTemp;
-          setFechas(nuevasFechas);
-          setShowCategoriasModal(false);
-        };
-        const toggleJugadorHabilitado = (nombreJugador, categoriaDestino) => {
-          const existe = jugadoresHabilitadosTemp.find(
-            (j) =>
-              j.jugador === nombreJugador &&
-              j.categoriaDestino === categoriaDestino,
-          );
-          if (existe)
-            setJugadoresHabilitadosTemp(
-              jugadoresHabilitadosTemp.filter(
-                (j) =>
-                  !(
-                    j.jugador === nombreJugador &&
-                    j.categoriaDestino === categoriaDestino
-                  ),
-              ),
-            );
-          else
-            setJugadoresHabilitadosTemp([
-              ...jugadoresHabilitadosTemp,
-              { jugador: nombreJugador, categoriaDestino },
-            ]);
-        };
-
-        const toggleConvocatoria = () => {
-          const nuevasFechas = [...fechas];
-          nuevasFechas[fechaSeleccionada].convocada =
-            !nuevasFechas[fechaSeleccionada].convocada;
-          setFechas(nuevasFechas);
-        };
-
-        const toggleWO = (fechaIdx, partidoId) => {
-          window.mostrarConfirmacion(
-            "Declarar Walkover (WO)",
-            "¿Confirmar WO por falta de jugadores? El equipo rival recibirá los puntos y no afectará las estadísticas individuales.",
-            () => {
-              const nuevasFechas = [...fechas];
-              const pIdx = nuevasFechas[fechaIdx].partidos.findIndex(
-                (p) => p.id === partidoId,
-              );
-              nuevasFechas[fechaIdx].partidos[pIdx].wo =
-                !nuevasFechas[fechaIdx].partidos[pIdx].wo;
-              if (nuevasFechas[fechaIdx].partidos[pIdx].wo) {
-                nuevasFechas[fechaIdx].partidos[pIdx].jugadores = []; // Limpiamos jugadores
-              }
-              setFechas(nuevasFechas);
-            },
-          );
-        };
-
-        const getPartidosDisponibles = (excluirPartido = null) => {
-          return PARTIDOS.filter((p) => {
-            if (editandoHorario) {
-              const partidoDelHorario = fecha.partidos.find(
-                (fp) =>
-                  fp.id === p.id &&
-                  fp.horario === editandoHorario.horario &&
-                  fp.dia === editandoHorario.dia,
-              );
-              if (partidoDelHorario) return true;
-            }
-            if (excluirPartido && p.id === excluirPartido) return false;
-            const partidoAsignado = fecha.partidos.find((fp) => fp.id === p.id);
-            return !partidoAsignado.horario;
-          });
-        };
-
-        const partidosDisponiblesP1 = getPartidosDisponibles();
-        const partidosDisponiblesP2 = getPartidosDisponibles(
-          parseInt(horarioActual.partido1),
-        );
-
-        const agregarHorario = () => {
-          if (!horarioActual.partido1 || !horarioActual.partido2) {
-            window.mostrarAlerta(
-              "Faltan datos",
-              "Debes seleccionar los 2 partidos para este horario",
-            );
-            return;
-          }
-          const nuevasFechas = [...fechas];
-          const fechaIdx = fechaSeleccionada;
-          if (editandoHorario) {
-            nuevasFechas[fechaIdx].partidos = nuevasFechas[
-              fechaIdx
-            ].partidos.map((p) => {
-              if (
-                p.dia === editandoHorario.dia &&
-                p.horario === editandoHorario.horario
-              )
-                return {
-                  ...p,
-                  dia: "sabado",
-                  horario: "",
-                  posicion: undefined,
-                };
-              return p;
-            });
-          }
-          const idx1 = nuevasFechas[fechaIdx].partidos.findIndex(
-            (p) => p.id === parseInt(horarioActual.partido1),
-          );
-          if (idx1 !== -1) {
-            nuevasFechas[fechaIdx].partidos[idx1].horario = horarioActual.hora;
-            nuevasFechas[fechaIdx].partidos[idx1].dia = horarioActual.dia;
-            nuevasFechas[fechaIdx].partidos[idx1].posicion = 1;
-          }
-          const idx2 = nuevasFechas[fechaIdx].partidos.findIndex(
-            (p) => p.id === parseInt(horarioActual.partido2),
-          );
-          if (idx2 !== -1) {
-            nuevasFechas[fechaIdx].partidos[idx2].horario = horarioActual.hora;
-            nuevasFechas[fechaIdx].partidos[idx2].dia = horarioActual.dia;
-            nuevasFechas[fechaIdx].partidos[idx2].posicion = 2;
-          }
-
-          setFechas(nuevasFechas);
-
-          const partidosSinAsignarAhora = PARTIDOS.filter(
-            (p) =>
-              !nuevasFechas[fechaIdx].partidos.find((fp) => fp.id === p.id)
-                ?.horario,
-          );
-
-          if (!editandoHorario && partidosSinAsignarAhora.length >= 2) {
-            const horariosUsados = {};
-            nuevasFechas[fechaIdx].partidos.forEach((p) => {
-              if (p.horario) horariosUsados[`${p.dia}-${p.horario}`] = true;
-            });
-            const horariosPosibles = [
-              { dia: "sabado", hora: "09:00" },
-              { dia: "sabado", hora: "10:30" },
-              { dia: "sabado", hora: "12:00" },
-              { dia: "sabado", hora: "13:30" },
-              { dia: "sabado", hora: "15:00" },
-              { dia: "sabado", hora: "16:30" },
-              { dia: "sabado", hora: "17:45" },
-              { dia: "domingo", hora: "09:00" },
-              { dia: "domingo", hora: "10:30" },
-              { dia: "domingo", hora: "12:00" },
-              { dia: "domingo", hora: "13:30" },
-              { dia: "domingo", hora: "15:00" },
-            ];
-            const siguienteHorario = horariosPosibles.find(
-              (h) => !horariosUsados[`${h.dia}-${h.hora}`],
-            );
-
-            if (siguienteHorario) {
-              setHorarioActual({
-                dia: siguienteHorario.dia,
-                hora: siguienteHorario.hora,
-                partido1: "",
-                partido2: "",
-              });
-            } else {
-              setHorarioActual({
-                dia: "sabado",
-                hora: "09:00",
-                partido1: "",
-                partido2: "",
-              });
-              setEditandoHorario(null);
-              setShowHorarioModal(false);
-            }
-          } else {
-            setEditandoHorario(null);
-            setShowHorarioModal(false);
-          }
-        };
-
-        const eliminarHorario = (dia, hora) => {
-          window.mostrarConfirmacion(
-            "Eliminar",
-            `¿Eliminar los partidos del ${dia} a las ${hora}?`,
-            () => {
-              const nuevasFechas = [...fechas];
-              nuevasFechas[fechaSeleccionada].partidos = nuevasFechas[
-                fechaSeleccionada
-              ].partidos.map((p) => {
-                if (p.dia === dia && p.horario === hora)
-                  return {
-                    ...p,
-                    dia: "sabado",
-                    horario: "",
-                    posicion: undefined,
-                  };
-                return p;
-              });
-              setFechas(nuevasFechas);
-            },
-          );
-        };
-        const editarHorario = (dia, hora) => {
-          const partidos = fecha.partidos.filter(
-            (p) => p.dia === dia && p.horario === hora,
-          );
-          if (partidos.length === 2) {
-            const p1 = partidos.find((p) => p.posicion === 1);
-            const p2 = partidos.find((p) => p.posicion === 2);
-            setHorarioActual({
-              dia: dia,
-              hora: hora,
-              partido1: p1 ? p1.id.toString() : "",
-              partido2: p2 ? p2.id.toString() : "",
-            });
-            setEditandoHorario({ dia, horario: hora });
-            setShowHorarioModal(true);
-          }
-        };
-
-        const partidosPorHorario = {};
-        if (fecha && fecha.partidos) {
-          fecha.partidos.forEach((partido) => {
-            if (partido.horario) {
-              const key = `${partido.dia}-${partido.horario}`;
-              if (!partidosPorHorario[key])
-                partidosPorHorario[key] = {
-                  dia: partido.dia,
-                  hora: partido.horario,
-                  partidos: [],
-                };
-              partidosPorHorario[key].partidos.push(partido);
-            }
-          });
-        }
-        const partidosSinAsignar =
-          fecha && fecha.partidos
-            ? PARTIDOS.filter((p) => {
-                const partidoAsignado = fecha.partidos.find(
-                  (fp) => fp.id === p.id,
-                );
-                return !partidoAsignado.horario;
-              })
-            : [];
-        const categoriasHabilitadasCount =
-          fecha && fecha.jugadoresHabilitados
-            ? fecha.jugadoresHabilitados.length
-            : 0;
-
-        if (!fecha) return null;
-
-        return (
-          <div>
-            <h2 style={{ marginBottom: "20px", color: "#1e3c72" }}>
-              Convocatorias
-            </h2>
-
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                marginBottom: "20px",
-                flexWrap: "wrap",
-              }}
-            >
-              <button
-                className="btn"
-                onClick={() => setPdfVisor("Calendario - Edición 3.pdf")}
-                style={{
-                  background: "#475569",
-                  color: "white",
-                  fontSize: "13px",
-                  display: "flex",
-                  alignItems: "center",
-                  margin: 0,
-                }}
-              >
-                📄 Calendario Oficial
-              </button>
-              <button
-                className="btn"
-                onClick={() =>
-                  setPdfVisor("Formato de Competencia – Edición 3.pdf")
-                }
-                style={{
-                  background: "#475569",
-                  color: "white",
-                  fontSize: "13px",
-                  display: "flex",
-                  alignItems: "center",
-                  margin: 0,
-                }}
-              >
-                📄 Formato V3
-              </button>
-            </div>
-
-            {pdfVisor && (
-              <div
-                className="modal"
-                onClick={() => setPdfVisor(null)}
-                style={{ zIndex: 4000, background: "rgba(0,0,0,0.9)" }}
-              >
-                <div
-                  className="modal-content"
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    width: "95%",
-                    height: "90vh",
-                    maxWidth: "800px",
-                    display: "flex",
-                    flexDirection: "column",
-                    padding: "15px",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      marginBottom: "15px",
-                      borderBottom: "1px solid #ddd",
-                      paddingBottom: "10px",
-                    }}
-                  >
-                    <h3
-                      style={{ color: "#1e3c72", margin: 0, fontSize: "16px" }}
-                    >
-                      {pdfVisor.includes("Calendario")
-                        ? "📅 Calendario Oficial V3"
-                        : "📖 Formato de Competencia V3"}
-                    </h3>
-                    <button
-                      className="btn btn-danger"
-                      onClick={() => setPdfVisor(null)}
-                      style={{
-                        margin: 0,
-                        padding: "6px 12px",
-                        fontSize: "12px",
-                      }}
-                    >
-                      Cerrar
-                    </button>
-                  </div>
-
-                  <iframe
-                    src={pdfVisor}
-                    style={{
-                      flex: 1,
-                      width: "100%",
-                      border: "none",
-                      borderRadius: "8px",
-                      background: "#f5f5f5",
-                    }}
-                    title="Visor PDF"
-                  ></iframe>
-
-                  <div
-                    style={{
-                      textAlign: "center",
-                      marginTop: "15px",
-                      fontSize: "13px",
-                      color: "#666",
-                    }}
-                  >
-                    ¿No podés leerlo bien en tu celular?{" "}
-                    <a
-                      href={pdfVisor}
-                      target="_blank"
-                      download
-                      style={{
-                        color: "#1e3c72",
-                        fontWeight: "bold",
-                        textDecoration: "underline",
-                      }}
-                    >
-                      Toca acá para descargarlo
-                    </a>
-                    .
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                marginBottom: "25px",
-                flexWrap: "wrap",
-              }}
-            >
-              {fechas.map((f, idx) => {
-                if (!f) return null;
-                const isOcultaParaJugador =
-                  userRole === "jugador" && !f.convocada;
-                return (
-                  <button
-                    key={idx}
-                    className={`btn ${fechaSeleccionada === idx ? "btn-primary" : ""}`}
-                    style={{
-                      background:
-                        fechaSeleccionada === idx ? "#d4af37" : "#e2e8f0",
-                      color: fechaSeleccionada === idx ? "#1a1a1a" : "#475569",
-                      margin: 0,
-                      flex: "1 1 calc(50% - 10px)",
-                      minWidth: "130px",
-                      padding: "10px",
-                    }}
-                    onClick={() => setFechaSeleccionada(idx)}
-                  >
-                    Fecha {f.numero}{" "}
-                    {userRole !== "jugador" && (!f.convocada ? "🔒" : "📢")}{" "}
-                    <br />
-                    <span style={{ fontSize: "13px", fontWeight: "normal" }}>
-                      {isOcultaParaJugador ? "(Oculta)" : `vs ${f.rival}`}
-                    </span>
-                    {f.fechaCalendario && !isOcultaParaJugador && (
-                      <span
-                        style={{
-                          display: "block",
-                          fontSize: "11px",
-                          color:
-                            fechaSeleccionada === idx ? "#1a1a1a" : "#94a3b8",
-                          marginTop: "4px",
-                          fontWeight: "bold",
-                        }}
-                      >
-                        📅 {f.fechaCalendario.split("-").reverse().join("/")}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="date-section">
-              <div className="date-header">
-                Fecha {fecha.numero} - vs {fecha.rival}
-                {fecha.fechaCalendario && (
-                  <span
-                    style={{
-                      fontSize: "16px",
-                      color: "#64748b",
-                      marginLeft: "10px",
-                    }}
-                  >
-                    ({fecha.fechaCalendario.split("-").reverse().join("/")})
-                  </span>
-                )}
-              </div>
-
-              {userRole !== "jugador" && (
-                <>
-                  <div
-                    style={{
-                      marginBottom: "20px",
-                      padding: "15px",
-                      background: fecha.convocada ? "#d1fae5" : "#fee2e2",
-                      borderRadius: "8px",
-                      border: `2px solid ${fecha.convocada ? "#10b981" : "#ef4444"}`,
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "10px",
-                    }}
-                  >
-                    <div>
-                      <strong>Estado:</strong>{" "}
-                      {fecha.convocada
-                        ? "📢 Pública (Visible para jugadores)"
-                        : "🔒 Oculta (Borrador interno)"}
-                    </div>
-                    <button
-                      className={`btn ${fecha.convocada ? "btn-danger" : "btn-success"} btn-responsive`}
-                      onClick={toggleConvocatoria}
-                      style={{ margin: 0 }}
-                    >
-                      {fecha.convocada
-                        ? "Ocultar a Jugadores"
-                        : "Publicar Convocatoria"}
-                    </button>
-                  </div>
-
-                  <div
-                    style={{
-                      marginBottom: "15px",
-                      padding: "12px",
-                      background: "#f0f9ff",
-                      borderRadius: "8px",
-                      border: "1px solid #0ea5e9",
-                    }}
-                  >
-                    <strong>
-                      Partidos sin asignar: {partidosSinAsignar.length} de 26
-                    </strong>
-                  </div>
-                  <div style={{ marginBottom: "15px" }}>
-                    <label
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={categoriasHabilitadasCount > 0}
-                        onChange={abrirCategoriasModal}
-                      />
-                      <span>
-                        Habilitar jugadores de categorías inferiores en
-                        superiores
-                      </span>
-                    </label>
-                    {categoriasHabilitadasCount > 0 && (
-                      <div
-                        style={{
-                          marginTop: "8px",
-                          fontSize: "14px",
-                          color: "#10b981",
-                          fontWeight: "600",
-                        }}
-                      >
-                        ✓ {categoriasHabilitadasCount} jugador(es) habilitado(s)
-                        en categorías superiores
-                      </div>
-                    )}
-                  </div>
-
-                  <div
-                    style={{
-                      background: "#1e3c72",
-                      padding: "15px",
-                      borderRadius: "8px",
-                      marginBottom: "20px",
-                      border: "1px solid #d4af37",
-                      display: "flex",
-                      gap: "10px",
-                      alignItems: "flex-end",
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <div
-                      className="form-group"
-                      style={{ marginBottom: 0, flex: 1, minWidth: "200px" }}
-                    >
-                      <label style={{ color: "#d4af37" }}>
-                        🎲 Asignación Rápida de Horarios
-                      </label>
-                      <select
-                        value={grillaSeleccionada}
-                        onChange={(e) => setGrillaSeleccionada(e.target.value)}
-                        style={{
-                          background: "#111",
-                          color: "white",
-                          border: "1px solid #555",
-                        }}
-                      >
-                        <option value="">
-                          -- Seleccionar Grilla Oficial --
-                        </option>
-                        <option value="grilla_22_ago">Grilla 22 Ago</option>
-                        <option value="grilla_29_ago">Grilla 29 Ago</option>
-                        <option value="grilla_5_sep">Grilla 5 Sep</option>
-                        <option value="grilla_19_sep">Grilla 19 Sep</option>
-                        <option value="grilla_26_sep">Grilla 26 Sep</option>
-                        <option value="grilla_3_oct">Grilla 3 Oct</option>
-                        <option value="grilla_10_oct">Grilla 10 Oct</option>
-                      </select>
-                    </div>
-                    <button
-                      className="btn btn-warning"
-                      onClick={aplicarGrillaAutomatica}
-                      disabled={!grillaSeleccionada}
-                      style={{
-                        margin: 0,
-                        background: "#d4af37",
-                        color: "#000",
-                        fontWeight: "bold",
-                      }}
-                    >
-                      ⚡ Aplicar Grilla
-                    </button>
-                  </div>
-
-                  <button
-                    className="btn btn-primary btn-responsive"
-                    onClick={() => {
-                      setEditandoHorario(null);
-                      const horariosUsados = {};
-                      fecha.partidos.forEach((p) => {
-                        if (p.horario)
-                          horariosUsados[`${p.dia}-${p.horario}`] = true;
-                      });
-                      const horariosPosibles = [
-                        { dia: "sabado", hora: "09:00" },
-                        { dia: "sabado", hora: "10:30" },
-                        { dia: "sabado", hora: "12:00" },
-                        { dia: "sabado", hora: "13:30" },
-                        { dia: "sabado", hora: "15:00" },
-                        { dia: "sabado", hora: "16:30" },
-                        { dia: "sabado", hora: "17:45" },
-                        { dia: "domingo", hora: "09:00" },
-                        { dia: "domingo", hora: "10:30" },
-                        { dia: "domingo", hora: "12:00" },
-                        { dia: "domingo", hora: "13:30" },
-                        { dia: "domingo", hora: "15:00" },
-                      ];
-                      const siguienteHorario = horariosPosibles.find(
-                        (h) => !horariosUsados[`${h.dia}-${h.hora}`],
-                      );
-                      if (siguienteHorario)
-                        setHorarioActual({
-                          dia: siguienteHorario.dia,
-                          hora: siguienteHorario.hora,
-                          partido1: "",
-                          partido2: "",
-                        });
-                      else
-                        setHorarioActual({
-                          dia: "sabado",
-                          hora: "09:00",
-                          partido1: "",
-                          partido2: "",
-                        });
-                      setShowHorarioModal(true);
-                    }}
-                  >
-                    ➕ Agregar Horario Manual
-                  </button>
-
-                  <div className="form-group" style={{ marginTop: "20px" }}>
-                    <label>Partido Bonus (vale 20 puntos)</label>
-                    <select
-                      value={fecha.partidoBonus || ""}
-                      onChange={(e) => {
-                        const nuevasFechas = [...fechas];
-                        nuevasFechas[fechaSeleccionada].partidoBonus = e.target
-                          .value
-                          ? parseInt(e.target.value)
-                          : null;
-                        setFechas(nuevasFechas);
-                      }}
-                    >
-                      <option value="">Seleccionar partido bonus...</option>
-                      {PARTIDOS.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.tipo}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </>
-              )}
-
-              {userRole === "jugador" && fecha.partidoBonus && (
-                <div
-                  style={{
-                    marginTop: "10px",
-                    padding: "10px",
-                    background: "#fffbeb",
-                    borderRadius: "8px",
-                    border: "1px solid #f59e0b",
-                    color: "#92400e",
-                    fontWeight: "bold",
-                  }}
-                >
-                  ⭐ Partido Bonus de esta fecha:{" "}
-                  {PARTIDOS.find((p) => p.id === fecha.partidoBonus)?.tipo}
-                </div>
-              )}
-
-              {(userRole !== "jugador" || fecha.convocada) && (
-                <button
-                  className="btn btn-success btn-responsive"
-                  onClick={() => generarPDF(fechaSeleccionada)}
-                  style={{ marginTop: "20px" }}
-                >
-                  📄 Descargar Convocatoria (PDF)
-                </button>
-              )}
-
-              <div
-                style={{
-                  display: "flex",
-                  gap: "12px",
-                  marginTop: "25px",
-                  borderTop: "1px solid #cbd5e1",
-                  paddingTop: "20px",
-                  justifyContent: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                {(userRole !== "jugador" || fecha.convocada) && (
-                  <button
-                    style={{
-                      padding: "10px 20px",
-                      borderRadius: "25px",
-                      fontSize: "14px",
-                      fontWeight: "bold",
-                      cursor: "pointer",
-                      border: "none",
-                      transition: "all 0.3s",
-                      background:
-                        vistaInterna === "convocatoria" ? "#1e3c72" : "#f1f5f9",
-                      color:
-                        vistaInterna === "convocatoria" ? "#d4af37" : "#475569",
-                      boxShadow:
-                        vistaInterna === "convocatoria"
-                          ? "0 4px 10px rgba(30, 60, 114, 0.3)"
-                          : "inset 0 2px 4px rgba(0,0,0,0.05)",
-                    }}
-                    onClick={() => setVistaInterna("convocatoria")}
-                  >
-                    👥 Convocatoria
-                  </button>
-                )}
-
-                <button
-                  style={{
-                    padding: "10px 20px",
-                    borderRadius: "25px",
-                    fontSize: "14px",
-                    fontWeight: "bold",
-                    cursor: "pointer",
-                    border: "none",
-                    transition: "all 0.3s",
-                    background:
-                      vistaInterna === "cronograma" ? "#1e3c72" : "#f1f5f9",
-                    color:
-                      vistaInterna === "cronograma" ? "#d4af37" : "#475569",
-                    boxShadow:
-                      vistaInterna === "cronograma"
-                        ? "0 4px 10px rgba(30, 60, 114, 0.3)"
-                        : "inset 0 2px 4px rgba(0,0,0,0.05)",
-                  }}
-                  onClick={() => setVistaInterna("cronograma")}
-                >
-                  ⌚ Cronograma
-                </button>
-              </div>
-            </div>
-
-            {showCategoriasModal && (
-              <ModalCategorias
-                categoriasTemp={categoriasTemp}
-                setCategoriasTemp={setCategoriasTemp}
-                jugadoresHabilitadosTemp={jugadoresHabilitadosTemp}
-                toggleJugadorHabilitado={toggleJugadorHabilitado}
-                guardarCategorias={guardarCategorias}
-                setShowCategoriasModal={setShowCategoriasModal}
-              />
-            )}
-
-            {showHorarioModal && (
-              <div
-                className="modal"
-                onClick={() => {
-                  window.mostrarConfirmacion(
-                    "Descartar cambios",
-                    "¿Cerrar sin guardar los horarios seleccionados?",
-                    () => {
-                      setShowHorarioModal(false);
-                      setHorarioActual({
-                        dia: "sabado",
-                        hora: "09:00",
-                        partido1: "",
-                        partido2: "",
-                      });
-                      setEditandoHorario(null);
-                    },
-                  );
-                }}
-              >
-                <div
-                  className="modal-content"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="modal-header">
-                    {editandoHorario
-                      ? "Editar Horario"
-                      : `Agregar Horario (${partidosSinAsignar.length} partidos restantes)`}
-                  </div>
-                  <div className="form-group">
-                    <label>Día</label>
-                    <select
-                      value={horarioActual.dia}
-                      onChange={(e) =>
-                        setHorarioActual({
-                          ...horarioActual,
-                          dia: e.target.value,
-                        })
-                      }
-                    >
-                      <option value="sabado">Sábado</option>
-                      <option value="domingo">Domingo</option>
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label>Horario</label>
-                    <select
-                      value={horarioActual.hora}
-                      onChange={(e) =>
-                        setHorarioActual({
-                          ...horarioActual,
-                          hora: e.target.value,
-                        })
-                      }
-                    >
-                      <option value="09:00">09:00</option>
-                      <option value="10:30">10:30</option>
-                      <option value="12:00">12:00</option>
-                      <option value="13:30">13:30</option>
-                      <option value="15:00">15:00</option>
-                      <option value="16:30">16:30</option>
-                      {horarioActual.dia === "sabado" && (
-                        <option value="17:45">17:45</option>
-                      )}
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label>Partido 1</label>
-                    <select
-                      value={horarioActual.partido1}
-                      onChange={(e) =>
-                        setHorarioActual({
-                          ...horarioActual,
-                          partido1: e.target.value,
-                        })
-                      }
-                    >
-                      <option value="">Seleccionar partido...</option>
-                      {partidosDisponiblesP1.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.tipo}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label>Partido 2</label>
-                    <select
-                      value={horarioActual.partido2}
-                      onChange={(e) =>
-                        setHorarioActual({
-                          ...horarioActual,
-                          partido2: e.target.value,
-                        })
-                      }
-                      disabled={!horarioActual.partido1}
-                    >
-                      <option value="">Seleccionar partido...</option>
-                      {partidosDisponiblesP2.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.tipo}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div
-                    className="flex-mobile-col"
-                    style={{ display: "flex", gap: "10px", marginTop: "20px" }}
-                  >
-                    <button
-                      className="btn btn-primary btn-responsive"
-                      onClick={agregarHorario}
-                    >
-                      {editandoHorario
-                        ? "Actualizar"
-                        : partidosSinAsignar.length > 2
-                          ? "Guardar y Continuar"
-                          : "Guardar"}
-                    </button>
-                    <button
-                      className="btn btn-danger btn-responsive"
-                      onClick={() => {
-                        setShowHorarioModal(false);
-                        setHorarioActual({
-                          dia: "sabado",
-                          hora: "09:00",
-                          partido1: "",
-                          partido2: "",
-                        });
-                        setEditandoHorario(null);
-                      }}
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {vistaInterna === "cronograma" && (
-              <div style={{ marginTop: "10px" }}>
-                <h3 style={{ marginBottom: "15px", color: "#1e3c72" }}>
-                  ⌚ Cronograma de Horarios
-                </h3>
-                {Object.keys(partidosPorHorario).length === 0 && (
-                  <div
-                    className="warning"
-                    style={{ background: "white", border: "1px solid #ddd" }}
-                  >
-                    Aún no hay horarios asignados en esta fecha.
-                  </div>
-                )}
-                {Object.values(partidosPorHorario)
-                  .sort((a, b) => {
-                    if (a.dia !== b.dia) return a.dia === "sabado" ? -1 : 1;
-                    return a.hora.localeCompare(b.hora);
-                  })
-                  .map((horario, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        background: "#f8f9fa",
-                        padding: "15px",
-                        borderRadius: "8px",
-                        marginBottom: "15px",
-                        border: "2px solid #ddd",
-                      }}
-                    >
-                      <div
-                        className="flex-mobile-col"
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          marginBottom: "10px",
-                          gap: "10px",
-                        }}
-                      >
-                        <strong style={{ fontSize: "16px", color: "#1e3c72" }}>
-                          {horario.dia === "sabado" ? "Sábado" : "Domingo"} -{" "}
-                          {horario.hora}
-                        </strong>
-                        {userRole !== "jugador" && (
-                          <div style={{ display: "flex", gap: "5px" }}>
-                            <button
-                              className="btn btn-primary"
-                              style={{
-                                padding: "6px 12px",
-                                fontSize: "14px",
-                                margin: "0",
-                              }}
-                              onClick={() =>
-                                editarHorario(horario.dia, horario.hora)
-                              }
-                            >
-                              ✏️ Editar
-                            </button>
-                            <button
-                              className="btn btn-danger"
-                              style={{
-                                padding: "6px 12px",
-                                fontSize: "14px",
-                                margin: "0",
-                              }}
-                              onClick={() =>
-                                eliminarHorario(horario.dia, horario.hora)
-                              }
-                            >
-                              🗑️
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      {horario.partidos
-                        .sort((a, b) => (a.posicion || 0) - (b.posicion || 0))
-                        .map((partido) => (
-                          <div
-                            key={partido.id}
-                            style={{
-                              background: "white",
-                              padding: "10px",
-                              borderRadius: "6px",
-                              marginBottom: "8px",
-                              border:
-                                fecha.partidoBonus === partido.id
-                                  ? "2px solid #f59e0b"
-                                  : "1px solid #e5e7eb",
-                            }}
-                          >
-                            <strong>
-                              Partido {partido.posicion}: {partido.tipo}
-                            </strong>
-                            {fecha.partidoBonus === partido.id && (
-                              <span
-                                style={{ color: "#f59e0b", marginLeft: "10px" }}
-                              >
-                                ⭐ BONUS
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                    </div>
-                  ))}
-              </div>
-            )}
-
-            {vistaInterna === "convocatoria" && (
-              <div className="match-grid" style={{ marginTop: "10px" }}>
-                {fecha.partidos.filter((p) => p.horario).length === 0 && (
-                  <div
-                    className="warning"
-                    style={{ background: "white", border: "1px solid #ddd" }}
-                  >
-                    Aún no se han asignado horarios a los partidos. Agregá
-                    horarios primero para asignar jugadores.
-                  </div>
-                )}
-                {fecha.partidos
-                  .filter((p) => p.horario)
-                  .sort((a, b) => {
-                    if (a.dia !== b.dia) return a.dia === "sabado" ? -1 : 1;
-                    if (a.horario !== b.horario)
-                      return a.horario.localeCompare(b.horario);
-                    return (a.posicion || 0) - (b.posicion || 0);
-                  })
-                  .map((partido) => (
-                    <PartidoCard
-                      key={partido.id}
-                      partido={partido}
-                      fechaIndex={fechaSeleccionada}
-                      fecha={fecha}
-                      userRole={userRole}
-                      actualizarJugadores={actualizarJugadores}
-                      contarPartidosJugador={contarPartidosJugador}
-                      esBonus={fecha.partidoBonus === partido.id}
-                      toggleWO={toggleWO}
-                    />
-                  ))}
-              </div>
-            )}
-          </div>
-        );
+        setEditandoHorario(null);
+        setShowHorarioModal(false);
       }
+    } else {
+      setEditandoHorario(null);
+      setShowHorarioModal(false);
+    }
+  };
+
+  const eliminarHorario = (dia, hora) => {
+    window.mostrarConfirmacion(
+      "Eliminar",
+      `¿Eliminar los partidos del ${dia} a las ${hora}?`,
+      () => {
+        const nuevasFechas = [...fechas];
+        nuevasFechas[fechaSeleccionada].partidos = nuevasFechas[
+          fechaSeleccionada
+        ].partidos.map((p) => {
+          if (p.dia === dia && p.horario === hora)
+            return {
+              ...p,
+              dia: "sabado",
+              horario: "",
+              posicion: undefined,
+            };
+          return p;
+        });
+        setFechas(nuevasFechas);
+      }
+    );
+  };
+
+  const editarHorario = (dia, hora) => {
+    const partidos = fecha.partidos.filter(
+      (p) => p.dia === dia && p.horario === hora
+    );
+    if (partidos.length === 2) {
+      const p1 = partidos.find((p) => p.posicion === 1);
+      const p2 = partidos.find((p) => p.posicion === 2);
+      setHorarioActual({
+        dia: dia,
+        hora: hora,
+        partido1: p1 ? p1.id.toString() : "",
+        partido2: p2 ? p2.id.toString() : "",
+      });
+      setEditandoHorario({ dia, horario: hora });
+      setShowHorarioModal(true);
+    }
+  };
+
+  const partidosPorHorario = {};
+  if (fecha && fecha.partidos) {
+    fecha.partidos.forEach((partido) => {
+      if (partido.horario) {
+        const key = `${partido.dia}-${partido.horario}`;
+        if (!partidosPorHorario[key])
+          partidosPorHorario[key] = {
+            dia: partido.dia,
+            hora: partido.horario,
+            partidos: [],
+          };
+        partidosPorHorario[key].partidos.push(partido);
+      }
+    });
+  }
+
+  const partidosSinAsignar =
+    fecha && fecha.partidos
+      ? PARTIDOS.filter((p) => {
+          const partidoAsignado = fecha.partidos.find((fp) => fp.id === p.id);
+          return !partidoAsignado?.horario;
+        })
+      : [];
+
+  const categoriasHabilitadasCount =
+    fecha && fecha.jugadoresHabilitados ? fecha.jugadoresHabilitados.length : 0;
+
+  if (!fecha) return null;
+
+  return (
+    <div>
+      <h2 style={{ marginBottom: "20px", color: "#1e3c72" }}>Convocatorias</h2>
+
+      <div
+        style={{
+          display: "flex",
+          gap: "10px",
+          marginBottom: "20px",
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          className="btn"
+          onClick={() => setPdfVisor("Calendario - Edición 3.pdf")}
+          style={{
+            background: "#475569",
+            color: "white",
+            fontSize: "13px",
+            display: "flex",
+            alignItems: "center",
+            margin: 0,
+          }}
+        >
+          📄 Calendario Oficial
+        </button>
+        <button
+          className="btn"
+          onClick={() =>
+            setPdfVisor("Formato de Competencia – Edición 3.pdf")
+          }
+          style={{
+            background: "#475569",
+            color: "white",
+            fontSize: "13px",
+            display: "flex",
+            alignItems: "center",
+            margin: 0,
+          }}
+        >
+          📄 Formato {versionTag}
+        </button>
+      </div>
+
+      {pdfVisor && (
+        <div
+          className="modal"
+          onClick={() => setPdfVisor(null)}
+          style={{ zIndex: 4000, background: "rgba(0,0,0,0.9)" }}
+        >
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "95%",
+              height: "90vh",
+              maxWidth: "800px",
+              display: "flex",
+              flexDirection: "column",
+              padding: "15px",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "15px",
+                borderBottom: "1px solid #ddd",
+                paddingBottom: "10px",
+              }}
+            >
+              <h3 style={{ color: "#1e3c72", margin: 0, fontSize: "16px" }}>
+                {pdfVisor.includes("Calendario")
+                  ? `📅 Calendario Oficial ${versionTag}`
+                  : `📖 Formato de Competencia ${versionTag}`}
+              </h3>
+              <button
+                className="btn btn-danger"
+                onClick={() => setPdfVisor(null)}
+                style={{
+                  margin: 0,
+                  padding: "6px 12px",
+                  fontSize: "12px",
+                }}
+              >
+                Cerrar
+              </button>
+            </div>
+
+            <iframe
+              src={pdfVisor}
+              style={{
+                flex: 1,
+                width: "100%",
+                border: "none",
+                borderRadius: "8px",
+                background: "#f5f5f5",
+              }}
+              title="Visor PDF"
+            ></iframe>
+
+            <div
+              style={{
+                textAlign: "center",
+                marginTop: "15px",
+                fontSize: "13px",
+                color: "#666",
+              }}
+            >
+              ¿No podés leerlo bien en tu celular?{" "}
+              <a
+                href={pdfVisor}
+                target="_blank"
+                download
+                style={{
+                  color: "#1e3c72",
+                  fontWeight: "bold",
+                  textDecoration: "underline",
+                }}
+              >
+                Toca acá para descargarlo
+              </a>
+              .
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div
+        style={{
+          display: "flex",
+          gap: "10px",
+          marginBottom: "25px",
+          flexWrap: "wrap",
+        }}
+      >
+        {fechas.map((f, idx) => {
+          if (!f) return null;
+          const isOcultaParaJugador = userRole === "jugador" && !f.convocada;
+          return (
+            <button
+              key={idx}
+              className={`btn ${fechaSeleccionada === idx ? "btn-primary" : ""}`}
+              style={{
+                background: fechaSeleccionada === idx ? "#d4af37" : "#e2e8f0",
+                color: fechaSeleccionada === idx ? "#1a1a1a" : "#475569",
+                margin: 0,
+                flex: "1 1 calc(50% - 10px)",
+                minWidth: "130px",
+                padding: "10px",
+              }}
+              onClick={() => setFechaSeleccionada(idx)}
+            >
+              Fecha {f.numero}{" "}
+              {userRole !== "jugador" && (!f.convocada ? "🔒" : "📢")} <br />
+              <span style={{ fontSize: "13px", fontWeight: "normal" }}>
+                {isOcultaParaJugador ? "(Oculta)" : `vs ${f.rival}`}
+              </span>
+              {f.fechaCalendario && !isOcultaParaJugador && (
+                <span
+                  style={{
+                    display: "block",
+                    fontSize: "11px",
+                    color: fechaSeleccionada === idx ? "#1a1a1a" : "#94a3b8",
+                    marginTop: "4px",
+                    fontWeight: "bold",
+                  }}
+                >
+                  📅 {f.fechaCalendario.split("-").reverse().join("/")}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="date-section">
+        <div className="date-header">
+          Fecha {fecha.numero} - vs {fecha.rival}
+          {fecha.fechaCalendario && (
+            <span
+              style={{
+                fontSize: "16px",
+                color: "#64748b",
+                marginLeft: "10px",
+              }}
+            >
+              ({fecha.fechaCalendario.split("-").reverse().join("/")})
+            </span>
+          )}
+        </div>
+
+        {userRole !== "jugador" && (
+          <>
+            <div
+              style={{
+                marginBottom: "20px",
+                padding: "15px",
+                background: fecha.convocada ? "#d1fae5" : "#fee2e2",
+                borderRadius: "8px",
+                border: `2px solid ${fecha.convocada ? "#10b981" : "#ef4444"}`,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "10px",
+              }}
+            >
+              <div>
+                <strong>Estado:</strong>{" "}
+                {fecha.convocada
+                  ? "📢 Pública (Visible para jugadores)"
+                  : "🔒 Oculta (Borrador interno)"}
+              </div>
+              <button
+                className={`btn ${fecha.convocada ? "btn-danger" : "btn-success"} btn-responsive`}
+                onClick={toggleConvocatoria}
+                style={{ margin: 0 }}
+              >
+                {fecha.convocada
+                  ? "Ocultar a Jugadores"
+                  : "Publicar Convocatoria"}
+              </button>
+            </div>
+
+            <div
+              style={{
+                marginBottom: "15px",
+                padding: "12px",
+                background: "#f0f9ff",
+                borderRadius: "8px",
+                border: "1px solid #0ea5e9",
+              }}
+            >
+              <strong>
+                Partidos sin asignar: {partidosSinAsignar.length} de{" "}
+                {PARTIDOS.length}
+              </strong>
+            </div>
+
+            <div style={{ marginBottom: "15px" }}>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={categoriasHabilitadasCount > 0}
+                  onChange={abrirCategoriasModal}
+                />
+                <span>
+                  Habilitar jugadores de categorías inferiores en superiores
+                </span>
+              </label>
+              {categoriasHabilitadasCount > 0 && (
+                <div
+                  style={{
+                    marginTop: "8px",
+                    fontSize: "14px",
+                    color: "#10b981",
+                    fontWeight: "600",
+                  }}
+                >
+                  ✓ {categoriasHabilitadasCount} jugador(es) habilitado(s) en
+                  categorías superiores
+                </div>
+              )}
+            </div>
+
+            <div
+              style={{
+                background: "#1e3c72",
+                padding: "15px",
+                borderRadius: "8px",
+                marginBottom: "20px",
+                border: "1px solid #d4af37",
+                display: "flex",
+                gap: "10px",
+                alignItems: "flex-end",
+                flexWrap: "wrap",
+              }}
+            >
+              <div
+                className="form-group"
+                style={{ marginBottom: 0, flex: 1, minWidth: "200px" }}
+              >
+                <label style={{ color: "#d4af37" }}>
+                  🎲 Asignación Rápida de Horarios
+                </label>
+                <select
+                  value={grillaSeleccionada}
+                  onChange={(e) => setGrillaSeleccionada(e.target.value)}
+                  style={{
+                    background: "#111",
+                    color: "white",
+                    border: "1px solid #555",
+                  }}
+                >
+                  <option value="">-- Seleccionar Grilla Oficial --</option>
+                  {Object.keys(GRILLAS_AUTOMATICAS || {}).map((key) => (
+                    <option key={key} value={key}>
+                      {key.replace(/^grilla_/i, "Grilla ").replace(/_/g, " ")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                className="btn btn-warning"
+                onClick={aplicarGrillaAutomatica}
+                disabled={!grillaSeleccionada}
+                style={{
+                  margin: 0,
+                  background: "#d4af37",
+                  color: "#000",
+                  fontWeight: "bold",
+                }}
+              >
+                ⚡ Aplicar Grilla
+              </button>
+            </div>
+
+            <button
+              className="btn btn-primary btn-responsive"
+              onClick={() => {
+                setEditandoHorario(null);
+                const horariosUsados = {};
+                fecha.partidos.forEach((p) => {
+                  if (p.horario) horariosUsados[`${p.dia}-${p.horario}`] = true;
+                });
+                const horariosPosibles = [
+                  { dia: "sabado", hora: "09:00" },
+                  { dia: "sabado", hora: "10:30" },
+                  { dia: "sabado", hora: "12:00" },
+                  { dia: "sabado", hora: "13:30" },
+                  { dia: "sabado", hora: "15:00" },
+                  { dia: "sabado", hora: "16:30" },
+                  { dia: "sabado", hora: "17:45" },
+                  { dia: "domingo", hora: "09:00" },
+                  { dia: "domingo", hora: "10:30" },
+                  { dia: "domingo", hora: "12:00" },
+                  { dia: "domingo", hora: "13:30" },
+                  { dia: "domingo", hora: "15:00" },
+                ];
+                const siguienteHorario = horariosPosibles.find(
+                  (h) => !horariosUsados[`${h.dia}-${h.hora}`]
+                );
+                if (siguienteHorario)
+                  setHorarioActual({
+                    dia: siguienteHorario.dia,
+                    hora: siguienteHorario.hora,
+                    partido1: "",
+                    partido2: "",
+                  });
+                else
+                  setHorarioActual({
+                    dia: "sabado",
+                    hora: "09:00",
+                    partido1: "",
+                    partido2: "",
+                  });
+                setShowHorarioModal(true);
+              }}
+            >
+              ➕ Agregar Horario Manual
+            </button>
+
+            <div className="form-group" style={{ marginTop: "20px" }}>
+              <label>Partido Bonus (vale 20 puntos)</label>
+              <select
+                value={fecha.partidoBonus || ""}
+                onChange={(e) => {
+                  const nuevasFechas = [...fechas];
+                  nuevasFechas[fechaSeleccionada].partidoBonus = e.target.value
+                    ? parseInt(e.target.value)
+                    : null;
+                  setFechas(nuevasFechas);
+                }}
+              >
+                <option value="">Seleccionar partido bonus...</option>
+                {PARTIDOS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.tipo}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
+
+        {userRole === "jugador" && fecha.partidoBonus && (
+          <div
+            style={{
+              marginTop: "10px",
+              padding: "10px",
+              background: "#fffbeb",
+              borderRadius: "8px",
+              border: "1px solid #f59e0b",
+              color: "#92400e",
+              fontWeight: "bold",
+            }}
+          >
+            ⭐ Partido Bonus de esta fecha:{" "}
+            {PARTIDOS.find((p) => p.id === fecha.partidoBonus)?.tipo}
+          </div>
+        )}
+
+        {(userRole !== "jugador" || fecha.convocada) && (
+          <button
+            className="btn btn-success btn-responsive"
+            onClick={() => generarPDF(fechaSeleccionada)}
+            style={{ marginTop: "20px" }}
+          >
+            📄 Descargar Convocatoria (PDF)
+          </button>
+        )}
+
+        <div
+          style={{
+            display: "flex",
+            gap: "12px",
+            marginTop: "25px",
+            borderTop: "1px solid #cbd5e1",
+            paddingTop: "20px",
+            justifyContent: "center",
+            flexWrap: "wrap",
+          }}
+        >
+          {(userRole !== "jugador" || fecha.convocada) && (
+            <button
+              style={{
+                padding: "10px 20px",
+                borderRadius: "25px",
+                fontSize: "14px",
+                fontWeight: "bold",
+                cursor: "pointer",
+                border: "none",
+                transition: "all 0.3s",
+                background:
+                  vistaInterna === "convocatoria" ? "#1e3c72" : "#f1f5f9",
+                color: vistaInterna === "convocatoria" ? "#d4af37" : "#475569",
+                boxShadow:
+                  vistaInterna === "convocatoria"
+                    ? "0 4px 10px rgba(30, 60, 114, 0.3)"
+                    : "inset 0 2px 4px rgba(0,0,0,0.05)",
+              }}
+              onClick={() => setVistaInterna("convocatoria")}
+            >
+              👥 Convocatoria
+            </button>
+          )}
+
+          <button
+            style={{
+              padding: "10px 20px",
+              borderRadius: "25px",
+              fontSize: "14px",
+              fontWeight: "bold",
+              cursor: "pointer",
+              border: "none",
+              transition: "all 0.3s",
+              background: vistaInterna === "cronograma" ? "#1e3c72" : "#f1f5f9",
+              color: vistaInterna === "cronograma" ? "#d4af37" : "#475569",
+              boxShadow:
+                vistaInterna === "cronograma"
+                  ? "0 4px 10px rgba(30, 60, 114, 0.3)"
+                  : "inset 0 2px 4px rgba(0,0,0,0.05)",
+            }}
+            onClick={() => setVistaInterna("cronograma")}
+          >
+            ⌚ Cronograma
+          </button>
+        </div>
+      </div>
+
+      {showCategoriasModal && (
+        <ModalCategorias
+          categoriasTemp={categoriasTemp}
+          setCategoriasTemp={setCategoriasTemp}
+          jugadoresHabilitadosTemp={jugadoresHabilitadosTemp}
+          toggleJugadorHabilitado={toggleJugadorHabilitado}
+          guardarCategorias={guardarCategorias}
+          setShowCategoriasModal={setShowCategoriasModal}
+        />
+      )}
+
+      {showHorarioModal && (
+        <div
+          className="modal"
+          onClick={() => {
+            window.mostrarConfirmacion(
+              "Descartar cambios",
+              "¿Cerrar sin guardar los horarios seleccionados?",
+              () => {
+                setShowHorarioModal(false);
+                setHorarioActual({
+                  dia: "sabado",
+                  hora: "09:00",
+                  partido1: "",
+                  partido2: "",
+                });
+                setEditandoHorario(null);
+              }
+            );
+          }}
+        >
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              {editandoHorario
+                ? "Editar Horario"
+                : `Agregar Horario (${partidosSinAsignar.length} partidos restantes)`}
+            </div>
+            <div className="form-group">
+              <label>Día</label>
+              <select
+                value={horarioActual.dia}
+                onChange={(e) =>
+                  setHorarioActual({
+                    ...horarioActual,
+                    dia: e.target.value,
+                  })
+                }
+              >
+                <option value="sabado">Sábado</option>
+                <option value="domingo">Domingo</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Horario</label>
+              <select
+                value={horarioActual.hora}
+                onChange={(e) =>
+                  setHorarioActual({
+                    ...horarioActual,
+                    hora: e.target.value,
+                  })
+                }
+              >
+                <option value="09:00">09:00</option>
+                <option value="10:30">10:30</option>
+                <option value="12:00">12:00</option>
+                <option value="13:30">13:30</option>
+                <option value="15:00">15:00</option>
+                <option value="16:30">16:30</option>
+                {horarioActual.dia === "sabado" && (
+                  <option value="17:45">17:45</option>
+                )}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Partido 1</label>
+              <select
+                value={horarioActual.partido1}
+                onChange={(e) =>
+                  setHorarioActual({
+                    ...horarioActual,
+                    partido1: e.target.value,
+                  })
+                }
+              >
+                <option value="">Seleccionar partido...</option>
+                {partidosDisponiblesP1.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.tipo}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Partido 2</label>
+              <select
+                value={horarioActual.partido2}
+                onChange={(e) =>
+                  setHorarioActual({
+                    ...horarioActual,
+                    partido2: e.target.value,
+                  })
+                }
+                disabled={!horarioActual.partido1}
+              >
+                <option value="">Seleccionar partido...</option>
+                {partidosDisponiblesP2.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.tipo}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div
+              className="flex-mobile-col"
+              style={{ display: "flex", gap: "10px", marginTop: "20px" }}
+            >
+              <button
+                className="btn btn-primary btn-responsive"
+                onClick={agregarHorario}
+              >
+                {editandoHorario
+                  ? "Actualizar"
+                  : partidosSinAsignar.length > 2
+                  ? "Guardar y Continuar"
+                  : "Guardar"}
+              </button>
+              <button
+                className="btn btn-danger btn-responsive"
+                onClick={() => {
+                  setShowHorarioModal(false);
+                  setHorarioActual({
+                    dia: "sabado",
+                    hora: "09:00",
+                    partido1: "",
+                    partido2: "",
+                  });
+                  setEditandoHorario(null);
+                }}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {vistaInterna === "cronograma" && (
+        <div style={{ marginTop: "10px" }}>
+          <h3 style={{ marginBottom: "15px", color: "#1e3c72" }}>
+            ⌚ Cronograma de Horarios
+          </h3>
+          {Object.keys(partidosPorHorario).length === 0 && (
+            <div
+              className="warning"
+              style={{ background: "white", border: "1px solid #ddd" }}
+            >
+              Aún no hay horarios asignados en esta fecha.
+            </div>
+          )}
+          {Object.values(partidosPorHorario)
+            .sort((a, b) => {
+              if (a.dia !== b.dia) return a.dia === "sabado" ? -1 : 1;
+              return a.hora.localeCompare(b.hora);
+            })
+            .map((horario, idx) => (
+              <div
+                key={idx}
+                style={{
+                  background: "#f8f9fa",
+                  padding: "15px",
+                  borderRadius: "8px",
+                  marginBottom: "15px",
+                  border: "2px solid #ddd",
+                }}
+              >
+                <div
+                  className="flex-mobile-col"
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: "10px",
+                    gap: "10px",
+                  }}
+                >
+                  <strong style={{ fontSize: "16px", color: "#1e3c72" }}>
+                    {horario.dia === "sabado" ? "Sábado" : "Domingo"} -{" "}
+                    {horario.hora}
+                  </strong>
+                  {userRole !== "jugador" && (
+                    <div style={{ display: "flex", gap: "5px" }}>
+                      <button
+                        className="btn btn-primary"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "14px",
+                          margin: "0",
+                        }}
+                        onClick={() => editarHorario(horario.dia, horario.hora)}
+                      >
+                        ✏️ Editar
+                      </button>
+                      <button
+                        className="btn btn-danger"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "14px",
+                          margin: "0",
+                        }}
+                        onClick={() =>
+                          eliminarHorario(horario.dia, horario.hora)
+                        }
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {horario.partidos
+                  .sort((a, b) => (a.posicion || 0) - (b.posicion || 0))
+                  .map((partido) => (
+                    <div
+                      key={partido.id}
+                      style={{
+                        background: "white",
+                        padding: "10px",
+                        borderRadius: "6px",
+                        marginBottom: "8px",
+                        border:
+                          fecha.partidoBonus === partido.id
+                            ? "2px solid #f59e0b"
+                            : "1px solid #e5e7eb",
+                      }}
+                    >
+                      <strong>
+                        Partido {partido.posicion}: {partido.tipo}
+                      </strong>
+                      {fecha.partidoBonus === partido.id && (
+                        <span style={{ color: "#f59e0b", marginLeft: "10px" }}>
+                          ⭐ BONUS
+                        </span>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            ))}
+        </div>
+      )}
+
+      {vistaInterna === "convocatoria" && (
+        <div className="match-grid" style={{ marginTop: "10px" }}>
+          {fecha.partidos.filter((p) => p.horario).length === 0 && (
+            <div
+              className="warning"
+              style={{ background: "white", border: "1px solid #ddd" }}
+            >
+              Aún no se han asignado horarios a los partidos. Agregá horarios
+              primero para asignar jugadores.
+            </div>
+          )}
+          {fecha.partidos
+            .filter((p) => p.horario)
+            .sort((a, b) => {
+              if (a.dia !== b.dia) return a.dia === "sabado" ? -1 : 1;
+              if (a.horario !== b.horario)
+                return a.horario.localeCompare(b.horario);
+              return (a.posicion || 0) - (b.posicion || 0);
+            })
+            .map((partido) => (
+              <PartidoCard
+                key={partido.id}
+                partido={partido}
+                fechaIndex={fechaSeleccionada}
+                fecha={fecha}
+                userRole={userRole}
+                actualizarJugadores={actualizarJugadores}
+                contarPartidosJugador={contarPartidosJugador}
+                esBonus={fecha.partidoBonus === partido.id}
+                toggleWO={toggleWO}
+              />
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
       function ModalCategorias({
         categoriasTemp,
@@ -5148,7 +5285,7 @@
         );
       }
 
-      function ResultadosTab({
+     function ResultadosTab({
         userRole,
         fechas,
         setFechas,
@@ -5170,17 +5307,23 @@
           rivalName: "",
         });
 
+        const versionTag =
+          (typeof GOAT_TEMA_ACTUAL !== "undefined" &&
+            GOAT_TEMA_ACTUAL.versionTag) ||
+          "V3";
+
         useEffect(() => {
           setFechasExpandidas({});
         }, []);
 
-        if (fechas.length === 0)
+        if (!fechas || fechas.filter(Boolean).length === 0)
           return (
             <div className="warning">No hay fechas configuradas todavía.</div>
           );
 
         const handleDateChange = (idx, dateStr) => {
           const nuevasFechas = [...fechas];
+          if (!nuevasFechas[idx]) return;
           nuevasFechas[idx].fechaCalendario = dateStr;
           setFechas(nuevasFechas);
         };
@@ -5237,6 +5380,7 @@
 
         const toggleCerrarFecha = (fechaIdx) => {
           const nuevasFechas = [...fechas];
+          if (!nuevasFechas[fechaIdx]) return;
           nuevasFechas[fechaIdx] = {
             ...nuevasFechas[fechaIdx],
             isClosed: !nuevasFechas[fechaIdx].isClosed,
@@ -5305,7 +5449,7 @@
           limitePasado.setDate(limitePasado.getDate() - 3);
 
           fechas.forEach((fecha, fechaIdx) => {
-            if (!fecha.partidos) return;
+            if (!fecha || !fecha.partidos) return;
 
             const esFechaPasada =
               fecha.fechaCalendario &&
@@ -5326,11 +5470,8 @@
                 esBonus: fecha.partidoBonus === partido.id,
               };
 
-              // REGLA 1: Si la fecha tiene el "candado cerrado", no mostramos nada en el vivo.
               if (fecha.isClosed) return;
 
-              // REGLA 2 (LA CLAVE): Si la fecha ya pasó, SOLO ocultamos los partidos que ya finalizaron.
-              // ¡Si el partido está pendiente o en juego, lo dejamos pasar al Cronograma en Vivo!
               if (
                 esFechaPasada &&
                 (estado.estado === "finalizado" || partido.wo)
@@ -5370,6 +5511,7 @@
         const toggleFecha = (idx) => {
           setFechasExpandidas((prev) => ({ ...prev, [idx]: !prev[idx] }));
         };
+
         const agruparPorDia = (partidos) => {
           const sabado = partidos
             .filter((p) => p.dia === "sabado")
@@ -5436,7 +5578,7 @@
                       color: "#d4af37",
                     }}
                   >
-                    <span>🏆 Modalidad Play-Off V3</span>
+                    <span>🏆 Modalidad Play-Off {versionTag}</span>
                   </div>
                   <p
                     style={{
@@ -5445,9 +5587,8 @@
                       fontSize: "15px",
                     }}
                   >
-                    Con el nuevo formato de Tabla General, la llave eliminatoria
-                    se gestiona directamente en la pestaña dedicada de
-                    Play-Offs.
+                    Con el formato de Tabla General, la llave eliminatoria se
+                    gestiona directamente en la pestaña dedicada de Play-Offs.
                   </p>
                   <button
                     onClick={() => (window.location.href = "playoff.html")}
@@ -5521,8 +5662,9 @@
                         }}
                       >
                         {fechasActivasIds.map((fIdx) => {
-                          const res = calcularResultadoFecha(fIdx);
                           const fechaActiva = fechas[fIdx];
+                          if (!fechaActiva) return null;
+                          const res = calcularResultadoFecha(fIdx);
                           const colorGOAT =
                             res.puntosGanados >= 140 ? "#10b981" : "white";
                           const colorRival =
@@ -5798,7 +5940,8 @@
                                               fechaIdx: p.fechaIdx,
                                               partidoId: p.id,
                                               rivalName:
-                                                fechas[p.fechaIdx].rival,
+                                                fechas[p.fechaIdx]?.rival ||
+                                                "Rival",
                                             })
                                           }
                                         >
@@ -5815,7 +5958,6 @@
                       )}
                     </div>
 
-                    {/* --- SECCIÓN DESPLEGABLE DE FINALIZADOS --- */}
                     <div
                       style={{
                         marginBottom: "30px",
@@ -5967,7 +6109,7 @@
                                                 )
                                               }
                                             >
-                                              ✏️️ Reabrir
+                                              ✏ Reabrir
                                             </button>
                                             <button
                                               className="btn"
@@ -6125,6 +6267,7 @@
 
             {!showCronogramaVivo &&
               fechas.map((fecha, fechaIdx) => {
+                if (!fecha) return null;
                 const resultado = calcularResultadoFecha(fechaIdx);
                 const total = resultado.ganados + resultado.perdidos;
                 const isExpanded = fechasExpandidas[fechaIdx];
@@ -7120,7 +7263,6 @@
                 );
               })}
 
-            {/* --- MODAL PARA FINALIZAR Y ELEGIR GANADOR --- */}
             {modalFinalizar.isOpen && (
               <div
                 className="modal"
@@ -7253,10 +7395,17 @@
         });
         const [editandoCruce, setEditandoCruce] = useState(null);
 
-        if (equipos.length < 11)
+        const versionTag =
+          (typeof GOAT_TEMA_ACTUAL !== "undefined" &&
+            GOAT_TEMA_ACTUAL.versionTag) ||
+          "V3";
+
+        const equiposValidos = (equipos || []).filter((e) => e && e.nombre);
+
+        if (equiposValidos.length < 2)
           return (
             <div className="warning">
-              Por favor, que un Capitán configure primero los 11 equipos en la
+              Por favor, que un Capitán configure primero los equipos en la
               pestaña "Configuración".
             </div>
           );
@@ -7286,7 +7435,7 @@
           });
 
           // 2. Procesar partidos de GOAT desde el fixture oficial
-          fechas.forEach((fecha, fechaIdx) => {
+          (fechas || []).forEach((fecha, fechaIdx) => {
             if (
               !fecha ||
               !fecha.partidos ||
@@ -7306,7 +7455,7 @@
                 const key = `${fechaIdx}-${partido.id}`;
                 const resuelto =
                   fecha.isClosed ||
-                  resultados.hasOwnProperty(key) ||
+                  Object.prototype.hasOwnProperty.call(resultados || {}, key) ||
                   partido.wo;
                 const puntos = fecha.partidoBonus === partido.id ? 20 : 10;
 
@@ -7371,8 +7520,9 @@
             }
           });
 
-          // 3. Procesar cruces adicionales entre los demás equipos (Todo cruce cargado se procesa)
-          crucesFinales.forEach((cruce) => {
+          // 3. Procesar cruces adicionales entre los demás equipos
+          (crucesFinales || []).forEach((cruce) => {
+            if (!cruce) return;
             const eq1 = (cruce.equipo1 || "").trim();
             const eq2 = (cruce.equipo2 || "").trim();
 
@@ -7396,13 +7546,11 @@
                 tabla[eq2].puntosFavor - tabla[eq2].puntosContra;
 
               if (sumaPuntos >= 270) {
-                // SERIE CERRADA
                 tabla[eq1].SJT++;
                 tabla[eq2].SJT++;
                 if (pts1 >= 140) tabla[eq1].seriesGanadas++;
                 else if (pts2 >= 140) tabla[eq2].seriesGanadas++;
               } else {
-                // SERIE PENDIENTE DE COMPLETAR
                 const puntosPendientes = Math.max(0, 270 - sumaPuntos);
                 tabla[eq1].SPT++;
                 tabla[eq2].SPT++;
@@ -7433,12 +7581,13 @@
             window.mostrarAlerta("Atención", "Completá todos los campos");
             return;
           }
+          const listaCruces = crucesFinales || [];
           if (editandoCruce !== null) {
-            const nuevosCruces = [...crucesFinales];
+            const nuevosCruces = [...listaCruces];
             nuevosCruces[editandoCruce] = cruceActual;
             setCrucesFinales(nuevosCruces);
           } else {
-            setCrucesFinales([...crucesFinales, cruceActual]);
+            setCrucesFinales([...listaCruces, cruceActual]);
           }
           setShowCruceModal(false);
           setCruceActual({
@@ -7453,16 +7602,27 @@
 
         const eliminarCruce = (idx) => {
           window.mostrarConfirmacion("Eliminar", "¿Eliminar este cruce?", () =>
-            setCrucesFinales(crucesFinales.filter((_, i) => i !== idx)),
+            setCrucesFinales(
+              (crucesFinales || []).filter((_, i) => i !== idx)
+            )
           );
         };
 
-        const tablaGeneral = calcularPosiciones(equipos.map((e) => e.nombre));
+        const tablaGeneral = calcularPosiciones(
+          equiposValidos.map((e) => e.nombre)
+        );
+
+        const opcionesFechas =
+          (fechas || []).filter(Boolean).length > 0
+            ? (fechas || [])
+                .filter(Boolean)
+                .map((f) => `Fecha ${f.numero}`)
+            : ["Fecha 1", "Fecha 2", "Fecha 3", "Fecha 4"];
 
         return (
           <div>
             <h2 style={{ marginBottom: "20px", color: "#1e3c72" }}>
-              Tabla de Posiciones Oficial V3
+              Tabla de Posiciones Oficial {versionTag}
             </h2>
 
             <p
@@ -7564,20 +7724,26 @@
                   ></span>{" "}
                   Clasifican a Cuartos de Final (1° al 5°)
                 </div>
-                <div
-                  style={{ display: "flex", alignItems: "center", gap: "5px" }}
-                >
-                  <span
+                {tablaGeneral.length > 5 && (
+                  <div
                     style={{
-                      width: "12px",
-                      height: "12px",
-                      background: "#3b82f6",
-                      display: "inline-block",
-                      borderRadius: "2px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "5px",
                     }}
-                  ></span>{" "}
-                  Juegan Octavos de Final (6° al 11°)
-                </div>
+                  >
+                    <span
+                      style={{
+                        width: "12px",
+                        height: "12px",
+                        background: "#3b82f6",
+                        display: "inline-block",
+                        borderRadius: "2px",
+                      }}
+                    ></span>{" "}
+                    Juegan Octavos de Final (6° al {Math.min(11, tablaGeneral.length)}°)
+                  </div>
+                )}
               </div>
             </div>
 
@@ -7602,9 +7768,10 @@
                 >
                   ➕ Agregar Cruce
                 </button>
-                {crucesFinales.length > 0 && (
+                {(crucesFinales || []).length > 0 && (
                   <div style={{ marginTop: "20px" }}>
-                    {crucesFinales.map((cruce, idx) => {
+                    {(crucesFinales || []).map((cruce, idx) => {
+                      if (!cruce) return null;
                       const pts1 = parseInt(cruce.resultado1, 10) || 0;
                       const pts2 = parseInt(cruce.resultado2, 10) || 0;
                       const suma = pts1 + pts2;
@@ -7712,10 +7879,11 @@
                       }
                     >
                       <option value="">Seleccionar...</option>
-                      <option value="Fecha 1">Fecha 1</option>
-                      <option value="Fecha 2">Fecha 2</option>
-                      <option value="Fecha 3">Fecha 3</option>
-                      <option value="Fecha 4">Fecha 4</option>
+                      {opcionesFechas.map((fLabel) => (
+                        <option key={fLabel} value={fLabel}>
+                          {fLabel}
+                        </option>
+                      ))}
                       <option value="Octavos de Final">Octavos de Final</option>
                       <option value="Cuartos de Final">Cuartos de Final</option>
                       <option value="Semifinal">Semifinal</option>
@@ -7734,7 +7902,7 @@
                       }
                     >
                       <option value="">Seleccionar...</option>
-                      {equipos.map((eq, idx) => (
+                      {equiposValidos.map((eq, idx) => (
                         <option key={idx} value={eq.nombre}>
                           {eq.nombre}
                         </option>
@@ -7767,7 +7935,7 @@
                       }
                     >
                       <option value="">Seleccionar...</option>
-                      {equipos.map((eq, idx) => (
+                      {equiposValidos.map((eq, idx) => (
                         <option key={idx} value={eq.nombre}>
                           {eq.nombre}
                         </option>

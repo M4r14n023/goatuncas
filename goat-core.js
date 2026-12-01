@@ -124,7 +124,7 @@ try {
     if (plantelGuardado) aplicarPlantelEnMemoria(plantelGuardado);
 } catch (e) {}
 
-// 2. Sincronización en tiempo real con Firebase
+// 2. Sincronización en tiempo real con Firebase (Plantel)
 if (typeof firebase !== 'undefined') {
     firebase.database().ref('goat_jugadores').on('value', (snap) => {
         const val = snap.val();
@@ -247,6 +247,44 @@ const GRILLAS_AUTOMATICAS = {
         { id: 11, dia: "domingo", hora: "16:30", pos: 1 }, { id: 12, dia: "domingo", hora: "16:30", pos: 2 }
     ]
 };
+
+// Sincronización dinámica de Grillas con Firebase (goat_grillas)
+const GRILLAS_BASE = JSON.parse(JSON.stringify(GRILLAS_AUTOMATICAS));
+
+function aplicarGrillasEnMemoria(nuevasGrillas) {
+    if (!nuevasGrillas || typeof nuevasGrillas !== 'object') return;
+    Object.keys(GRILLAS_AUTOMATICAS).forEach(k => delete GRILLAS_AUTOMATICAS[k]);
+    Object.entries(nuevasGrillas).forEach(([k, v]) => {
+        if (Array.isArray(v)) GRILLAS_AUTOMATICAS[k] = v;
+    });
+}
+
+try {
+    const grillasCache = JSON.parse(localStorage.getItem('goat_grillas_data'));
+    if (grillasCache && Object.keys(grillasCache).length > 0) {
+        aplicarGrillasEnMemoria(grillasCache);
+    }
+} catch (e) {}
+
+if (typeof firebase !== 'undefined') {
+    firebase.database().ref('goat_grillas').on('value', (snap) => {
+        const val = snap.val();
+        if (val) {
+            aplicarGrillasEnMemoria(val);
+            try {
+                localStorage.setItem('goat_grillas_data', JSON.stringify(GRILLAS_AUTOMATICAS));
+            } catch (e) {}
+        } else {
+            aplicarGrillasEnMemoria(GRILLAS_BASE);
+            try {
+                localStorage.removeItem('goat_grillas_data');
+            } catch (e) {}
+        }
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('goat-grillas-actualizadas', { detail: GRILLAS_AUTOMATICAS }));
+        }
+    });
+}
 
 // Extrae todos los partidos disputados (Regular + Playoff) en un formato plano y normalizado
 function extraerHistorialPartidos(torneoData, playoffData) {
