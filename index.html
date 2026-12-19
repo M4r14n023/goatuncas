@@ -2986,13 +2986,65 @@
           setSlotsGrilla(siguiente ? copia[siguiente] : []);
         };
 
-        const guardarGrillasEnNube = async () => {
+              const guardarGrillasEnNube = async () => {
           const final = grillaEditando ? { ...grillasLocal, [grillaEditando]: slotsGrilla } : grillasLocal;
           await database.ref("goat_grillas").set(final);
           localStorage.setItem("goat_grillas_data", JSON.stringify(final));
           if (typeof aplicarGrillasEnMemoria === "function") aplicarGrillasEnMemoria(final);
           setShowGrillasModal(false);
           window.mostrarAlerta("Grillas Guardadas", "Las grillas se actualizaron en la nube para toda la app.");
+        };
+
+        const exportarGrillasJSON = () => {
+          const final = grillaEditando
+            ? { ...grillasLocal, [grillaEditando]: slotsGrilla }
+            : grillasLocal;
+          const blob = new Blob([JSON.stringify(final, null, 2)], {
+            type: "application/json",
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `goat_grillas_${new Date().toISOString().split("T")[0]}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        };
+
+        const importarGrillasJSON = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (evento) => {
+            try {
+              const contenido = JSON.parse(evento.target.result);
+              if (!contenido || typeof contenido !== "object" || Array.isArray(contenido)) {
+                window.mostrarAlerta("Error", "El archivo JSON no tiene el formato de grillas esperado.");
+                return;
+              }
+              const clavesValidas = Object.keys(contenido).filter((k) =>
+                Array.isArray(contenido[k])
+              );
+              if (clavesValidas.length === 0) {
+                window.mostrarAlerta("Error", "No se encontraron grillas válidas en el archivo.");
+                return;
+              }
+              const combinadas = { ...grillasLocal, ...contenido };
+              setGrillasLocal(combinadas);
+              const primera = clavesValidas[0];
+              setGrillaEditando(primera);
+              setSlotsGrilla(JSON.parse(JSON.stringify(contenido[primera])));
+              window.mostrarAlerta(
+                "Grillas Cargadas",
+                `Se importaron ${clavesValidas.length} grilla(s). Revisalas y tocá "Guardar Grillas en la Nube".`
+              );
+            } catch (err) {
+              window.mostrarAlerta("Error", "No se pudo leer el archivo JSON.");
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = "";
         };
 
         return (
@@ -3167,6 +3219,32 @@
               <div className="modal" onClick={() => setShowGrillasModal(false)}>
                 <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "750px" }}>
                   <div className="modal-header">🎲 Editor de Grillas de Horarios</div>
+
+                  <div style={{ display: "flex", gap: "8px", marginBottom: "15px", flexWrap: "wrap" }}>
+                    <input
+                      type="file"
+                      id="importGrillasFile"
+                      accept=".json"
+                      style={{ display: "none" }}
+                      onChange={importarGrillasJSON}
+                    />
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ margin: 0, background: "#0369a1", color: "white", fontSize: "13px", padding: "8px 14px" }}
+                      onClick={() => document.getElementById("importGrillasFile").click()}
+                    >
+                      ⬆️ Importar Grillas JSON
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ margin: 0, background: "#475569", color: "white", fontSize: "13px", padding: "8px 14px" }}
+                      onClick={exportarGrillasJSON}
+                    >
+                      ⬇️ Exportar Grillas JSON
+                    </button>
+                  </div>
 
                   <div style={{ display: "flex", gap: "8px", marginBottom: "15px", flexWrap: "wrap" }}>
                     <input
